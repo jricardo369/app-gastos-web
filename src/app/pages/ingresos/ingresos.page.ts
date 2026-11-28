@@ -2,9 +2,10 @@ import { Component, DestroyRef, inject, Input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe } from '@angular/common';
+import { Router } from '@angular/router';
 import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonInput, IonTitle, IonToolbar, ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, chevronDownOutline, chevronUpOutline, trashOutline } from 'ionicons/icons';
+import { addOutline, arrowBackOutline, chevronDownOutline, chevronUpOutline, trashOutline } from 'ionicons/icons';
 import { BudgetService } from '../../core/services/budget.service';
 import { FiltroQuincena } from '../../core/models/budget.model';
 
@@ -32,10 +33,17 @@ export class IngresoModalComponent {
 @Component({
   selector: 'app-ingresos',
   standalone: true,
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonButton, FormsModule, CurrencyPipe],
+  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonButton, IonButtons, FormsModule, CurrencyPipe],
   template: `
   <ion-header class="hdr">
-    <ion-toolbar><ion-title>Ingresos</ion-title></ion-toolbar>
+    <ion-toolbar>
+      <ion-buttons slot="start">
+        <ion-button (click)="goDashboard()" aria-label="Regresar al dashboard">
+          <ion-icon slot="icon-only" name="arrow-back-outline" aria-hidden="true"></ion-icon>
+        </ion-button>
+      </ion-buttons>
+      <ion-title>Ingresos</ion-title>
+    </ion-toolbar>
   </ion-header>
 
   <ion-content class="bg">
@@ -138,13 +146,14 @@ export class IngresosPage {
   private budget = inject(BudgetService);
   private modalCtrl = inject(ModalController);
   private destroyRef = inject(DestroyRef);
+  private router = inject(Router);
 
   quincenaActual: FiltroQuincena = 'TODO';
   collapsed: Record<string, boolean> = { Q1: false, Q2: false, MEN: false };
   private manualToggle = new Set<string>();
 
   constructor() {
-    addIcons({ addOutline, chevronDownOutline, chevronUpOutline, trashOutline });
+    addIcons({ addOutline, arrowBackOutline, chevronDownOutline, chevronUpOutline, trashOutline });
     this.quincenaActual = this.budget.getQuincenaActual();
     this.periodoValido();
     this.applyAutoCollapse();
@@ -188,6 +197,7 @@ export class IngresosPage {
   saveIngresoMonto(q: any, ing: any) { this.budget.updateIngreso(q, ing.id, { monto: Number(ing.monto) || 0 }); }
   saveIngresoConcepto(q: any, ing: any) { this.budget.updateIngreso(q, ing.id, { concepto: ing.concepto }); }
   removeIngreso(q: any, id: string) { this.budget.removeIngreso(q, id); }
+  goDashboard() { this.router.navigateByUrl('/tabs/dashboard'); }
 
   private periodoValido() {
     if (this.quincenaActual !== 'TODO' && !this.budget.periodos().includes(this.quincenaActual as any)) {

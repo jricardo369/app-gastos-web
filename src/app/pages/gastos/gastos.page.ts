@@ -160,7 +160,7 @@ export class ImprevistoModalComponent {
             En modo mensual solo existe el mes, así que no se ofrece elegir. -->
       <div class="seg" role="group" aria-label="Periodo">
         @for (q of periodos; track q) {
-          <button type="button" class="seg-btn" [class.on]="tab===q" [attr.aria-pressed]="tab===q" (click)="tab=q">
+          <button type="button" class="seg-btn" [class.on]="tab===q" [attr.aria-pressed]="tab===q" (click)="setTab(q)">
             <span>{{ etiqueta(q) }}</span>
             <span class="seg-num">{{ pagados(q) }}/{{ total(q) }} pagados</span>
           </button>
@@ -452,8 +452,7 @@ export class ImprevistoModalComponent {
 export class GastosPage {
   /**
    * Periodo activo: una quincena, o el mes completo en modo mensual.
-   * Arranca en el primero que exista, no siempre en Q1: si el tipo de pago es
-   * mensual, 'Q1' no tiene ningun gasto y la lista apareceria vacia.
+   * Se guarda para que al recargar o volver la selección se mantenga.
    */
   tab: Quincena = this.budget.periodos()[0];
   /** En modo mensual solo hay un bloque, el mes. */
@@ -462,7 +461,12 @@ export class GastosPage {
   get periodos(): Quincena[] { return this.budget.periodos(); }
   /** Si el tipo de pago cambio, el tab puede apuntar a un periodo que ya no existe. */
   private corregirTab() {
-    if (!this.periodos.includes(this.tab)) this.tab = this.periodos[0];
+    const actual = this.budget.getQuincenaActual();
+    this.tab = this.periodos.includes(actual as Quincena) ? (actual as Quincena) : this.periodos[0];
+  }
+  setTab(q: Quincena) {
+    this.tab = q;
+    this.budget.setQuincenaActual(q);
   }
   ionViewWillEnter() { this.corregirTab(); }
   previstosCollapsed: Record<string, boolean> = { Q1: true, Q2: true, MEN: true };
@@ -473,9 +477,12 @@ export class GastosPage {
   toggleReales(q: string){ this.realesCollapsed[q] = !this.realesCollapsed[q]; }
   constructor(public budget: BudgetService, private modalCtrl: ModalController, private alertCtrl: AlertController, private cdr: ChangeDetectorRef){
     addIcons({ chevronDownOutline, chevronUpOutline, addOutline, chevronForwardOutline, trashOutline, walletOutline, alertCircleOutline, calendarOutline });
+    this.corregirTab();
     // Al restablecer con otro tipo de pago se corrige el periodo activo sin
     // depender de entrar y salir de la pantalla.
     this.budget.config$.subscribe(() => this.corregirTab());
+    // Mantiene la selección sincronizada con dashboard y otras pantallas.
+    this.budget.quincenaActual$.subscribe(() => { this.corregirTab(); this.cdr.markForCheck(); });
     // Refresca la lista cuando cambia un gasto (incluido el gastado parcial).
     this.budget.gastos$.subscribe(() => this.cdr.markForCheck());
   }

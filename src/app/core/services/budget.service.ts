@@ -36,14 +36,10 @@ const DEFAULT_PRESUPUESTO: Presupuesto = {
  * Las categorias validas estan en CATEGORIAS mas abajo.
  */
 const GASTOS_Q1: Omit<Gasto, 'id' | 'quincena'>[] = [
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 700, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 700, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 250, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 250, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Comida P1', previsto: 1600, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Comida P1', previsto: 1600, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 500, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1400, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Comida', previsto: 3200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 1000, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Luz', previsto: 250, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Papel baño', previsto: 70, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Pasta y jabon', previsto: 50, pagado: false, tipo: 'fijo' },
@@ -63,14 +59,10 @@ const GASTOS_Q1: Omit<Gasto, 'id' | 'quincena'>[] = [
 ];
 
 const GASTOS_Q2: Omit<Gasto, 'id' | 'quincena'>[] = [
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 700, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 700, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 250, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 250, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Comida P1', previsto: 1600, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Comida P1', previsto: 1600, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 500, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1400, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Comida', previsto: 3200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 1000, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Luz', previsto: 250, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Agua', previsto: 180, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Gas', previsto: 100, pagado: false, tipo: 'fijo' },
@@ -113,9 +105,8 @@ function seedGastos(): Gasto[] {
 
 /** Rango 8-15, quincena 1. */
 const GASTOS_Q1_8_15: Omit<Gasto, 'id' | 'quincena'>[] = [
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 350, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 350, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 150, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 700, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 150, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Comida quincena', previsto: 1800, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 400, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Luz', previsto: 250, pagado: false, tipo: 'fijo' },
@@ -129,8 +120,8 @@ const GASTOS_Q1_8_15: Omit<Gasto, 'id' | 'quincena'>[] = [
 
 /** Rango 8-15, quincena 2. */
 const GASTOS_Q2_8_15: Omit<Gasto, 'id' | 'quincena'>[] = [
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 350, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 150, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 700, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 150, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Comida quincena', previsto: 1800, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 400, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Agua', previsto: 180, pagado: false, tipo: 'fijo' },
@@ -146,9 +137,8 @@ const GASTOS_Q2_8_15: Omit<Gasto, 'id' | 'quincena'>[] = [
 
 /** Rango 15-20, quincena 1. */
 const GASTOS_Q1_15_20: Omit<Gasto, 'id' | 'quincena'>[] = [
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 550, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 550, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1100, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 200, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Comida P1', previsto: 1600, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 500, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Luz', previsto: 250, pagado: false, tipo: 'fijo' },
@@ -163,9 +153,8 @@ const GASTOS_Q1_15_20: Omit<Gasto, 'id' | 'quincena'>[] = [
 
 /** Rango 15-20, quincena 2. */
 const GASTOS_Q2_15_20: Omit<Gasto, 'id' | 'quincena'>[] = [
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 550, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 550, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1100, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 200, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Comida P1', previsto: 1600, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 500, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Agua', previsto: 180, pagado: false, tipo: 'fijo' },
@@ -183,7 +172,7 @@ const GASTOS_Q2_15_20: Omit<Gasto, 'id' | 'quincena'>[] = [
 /** Mensual 8-15: un solo bloque con lo de las dos quincenas sumado. */
 const GASTOS_MEN_8_15: Omit<Gasto, 'id' | 'quincena'>[] = [
   { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1200, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 300, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 300, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Comida del mes', previsto: 3200, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 700, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Luz', previsto: 500, pagado: false, tipo: 'fijo' },
@@ -202,7 +191,7 @@ const GASTOS_MEN_8_15: Omit<Gasto, 'id' | 'quincena'>[] = [
 /** Mensual 15-20. */
 const GASTOS_MEN_15_20: Omit<Gasto, 'id' | 'quincena'>[] = [
   { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 2000, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 400, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 400, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Comida del mes', previsto: 3000, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 1000, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Luz', previsto: 500, pagado: false, tipo: 'fijo' },
@@ -223,7 +212,7 @@ const GASTOS_MEN_15_20: Omit<Gasto, 'id' | 'quincena'>[] = [
 /** Mensual 20-40: lo de Q1 y Q2 juntos, sin duplicar lo que solo se paga una vez. */
 const GASTOS_MEN_20_40: Omit<Gasto, 'id' | 'quincena'>[] = [
   { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 2800, pagado: false, tipo: 'fijo' },
-  { categoriaId: 'hogar', descripcion: 'Aseo', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 500, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Comida P1', previsto: 3200, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 1000, pagado: false, tipo: 'fijo' },
   { categoriaId: 'hogar', descripcion: 'Luz', previsto: 500, pagado: false, tipo: 'fijo' },

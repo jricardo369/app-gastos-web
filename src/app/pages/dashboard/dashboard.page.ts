@@ -79,8 +79,14 @@ const APP_VERSION = pkg['version'];
         <!-- Las cuatro cifras del calculo de arriba, en el mismo orden:
              el ingreso menos lo previsto menos los variables es lo que sobra. -->
         <div class="res-stats">
-          <div class="stat">
-            <span class="lbl">Ingreso</span>
+          <div class="stat stat-ingreso">
+            <div class="stat-head">
+              <span class="lbl">Ingreso</span>
+              <button type="button" class="stat-link" (click)="go('/tabs/ingresos')" aria-label="Ver ingresos">
+                Ver ingresos
+                <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+              </button>
+            </div>
             <b class="money">{{ ingresoTotalGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
           </div>
           <div class="stat">
@@ -133,9 +139,9 @@ const APP_VERSION = pkg['version'];
             <div class="flag" [class.flag-sobra]="cuadre(q)==='sobra'" [class.flag-falta]="cuadre(q)==='falta'" [class.flag-ok]="cuadre(q)==='bien'">
               <div class="flag-linea">
                 @if (cuadre(q)==='falta') {
-                  <span>Falta dinero</span>
+                  <span>Falta dinero: {{ (saldoTotal(q) - ingreso(q)) | currency:'MXN':'symbol':'1.0-0' }}</span>
                 } @else if (cuadre(q)==='sobra') {
-                  <span>Tengo de más</span>
+                  <span>Tengo de más: {{ (ingreso(q) - saldoTotal(q)) | currency:'MXN':'symbol':'1.0-0' }}</span>
                 } @else {
                   <span>Todo bien</span><b aria-hidden="true">✓</b>
                 }
@@ -324,6 +330,11 @@ const APP_VERSION = pkg['version'];
     .res-stats .stat:nth-child(3) .money,.res-stats .stat:nth-child(4) .money{color:var(--c-green-dark)}
     .res-stats .lbl{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#5f7392;font-weight:800}
     .res-stats .money{font-size:14px;font-weight:900;color:var(--c-text);white-space:nowrap}
+    .stat-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .stat-link{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:-12px -8px -12px 0;padding:12px 8px;border:none;background:transparent;color:#9c27b0;font:inherit;font-size:8.5px;font-weight:800;text-transform:uppercase;cursor:pointer;border-radius:8px;white-space:nowrap}
+    .stat-link ion-icon{font-size:14px}
+    .stat-link:hover{background:rgba(156,39,176,.08)}
+    .stat-link:focus-visible{outline:2px solid #9c27b0;outline-offset:2px}
     @media(max-width:600px){.resumen{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "med" "stats";padding:12px 14px}
       .res-stats{margin-top:4px;padding-top:8px;border-top:1px solid #cfe8ff}}
 
