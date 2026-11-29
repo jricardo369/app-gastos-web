@@ -17,9 +17,9 @@ const CATEGORIAS: Categoria[] = [
 ];
 
 const DEFAULT_PRESUPUESTO: Presupuesto = {
-  q1: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345 }] },
-  q2: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345 }] },
-  men: { dinero: { efectivo: 27000, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 27000 }, { id: 'vales', concepto: 'Vales', monto: 1345 }] },
+  q1: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345 }, { id: 'efectivo', concepto: 'Efectivo', monto: 0 }] },
+  q2: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345 }, { id: 'efectivo', concepto: 'Efectivo', monto: 0 }] },
+  men: { dinero: { efectivo: 27000, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 27000 }, { id: 'vales', concepto: 'Vales', monto: 1345 }, { id: 'efectivo', concepto: 'Efectivo', monto: 0 }] },
 };
 
 /**
@@ -268,6 +268,7 @@ function seedPresupuesto(cfg: ConfigApp): Presupuesto {
     ingresos: [
       { id: 'nomina', concepto: 'Nomina', monto: efectivo },
       { id: 'vales', concepto: 'Vales', monto: valesMes },
+      { id: 'efectivo', concepto: 'Efectivo', monto: 0 },
     ],
   });
   // El periodo que no se usa queda VACIO de verdad: antes le quedaban los vales.
