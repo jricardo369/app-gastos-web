@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { StorageService } from './storage.service';
-import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, ConfigApp, RangoIngreso, TipoPago, TipoMembresia, BackupSnapshot, PeriodosCerrados } from '../models/budget.model';
+import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, FuenteDinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, ConfigApp, RangoIngreso, TipoPago, TipoMembresia, BackupSnapshot, PeriodosCerrados } from '../models/budget.model';
 
 const CATEGORIAS: Categoria[] = [
   { id: 'hogar', nombre: 'Hogar', color: '#a8a4ff' },
@@ -17,10 +17,70 @@ const CATEGORIAS: Categoria[] = [
 ];
 
 const DEFAULT_PRESUPUESTO: Presupuesto = {
-  q1: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345 }, { id: 'efectivo', concepto: 'Efectivo', monto: 0 }] },
-  q2: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345 }, { id: 'efectivo', concepto: 'Efectivo', monto: 0 }] },
-  men: { dinero: { efectivo: 27000, vales: 1345, nomina: 0 }, ingresos: [{ id: 'nomina', concepto: 'Nomina', monto: 27000 }, { id: 'vales', concepto: 'Vales', monto: 1345 }, { id: 'efectivo', concepto: 'Efectivo', monto: 0 }] },
+  q1: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'efectivo', concepto: 'Nomina', monto: 13500, saldo: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345, saldo: 1345 }, { id: 'nomina', concepto: 'Efectivo', monto: 0, saldo: 0 }] },
+  q2: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [{ id: 'efectivo', concepto: 'Nomina', monto: 13500, saldo: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345, saldo: 1345 }, { id: 'nomina', concepto: 'Efectivo', monto: 0, saldo: 0 }] },
+  men: { dinero: { efectivo: 27000, vales: 1345, nomina: 0 }, ingresos: [{ id: 'efectivo', concepto: 'Nomina', monto: 27000, saldo: 27000 }, { id: 'vales', concepto: 'Vales', monto: 1345, saldo: 1345 }, { id: 'nomina', concepto: 'Efectivo', monto: 0, saldo: 0 }] },
 };
+
+/**
+ * Gastos de ejemplo, separados por quincena.
+ *
+ * Para editarlo: cambiá el numero dentro del bloque de la quincena que
+ * corresponda y recargá. Q1 y Q2 son bloques independientes, asi que un
+ * gasto puede existir en una y no en la otra.
+ *
+ * Solo se usa cuando no hay nada en localStorage. En cuanto se guarda algo,
+ * la app deja de leer esto y usa los datos del dispositivo.
+ *
+ * Campos: categoriaId, descripcion, previsto, pagado, tipo.
+ * Las categorias validas estan en CATEGORIAS mas abajo.
+ */
+const GASTOS_Q1_JR: Omit<Gasto, 'id' | 'quincena'>[] = [
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1400, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Comida', previsto: 3200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 1000, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Luz', previsto: 250, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Papel baño', previsto: 70, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Pasta y jabon', previsto: 50, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ahorro', descripcion: 'Ahorro', previsto: 0, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'escuelas', descripcion: 'Colegiatura Sofi', previsto: 1233, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'escuelas', descripcion: 'Colegiatura Rich', previsto: 1233, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'carro', descripcion: 'Seguro carro', previsto: 0, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ejercicio', descripcion: 'Ejercicio JR', previsto: 400, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ejercicio', descripcion: 'Ejercicio Sofi', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ejercicio', descripcion: 'Ejercicio Richi', previsto: 200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ejercicio', descripcion: 'Creatina', previsto: 100, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'credito', descripcion: 'Pago TC', previsto: 1500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'lamarina', descripcion: 'Pago la Marina', previsto: 0, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'adic', descripcion: 'Ale', previsto: 600, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'adic', descripcion: 'Pago papá', previsto: 0, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'adic', descripcion: 'Alianza', previsto: 0, pagado: false, tipo: 'fijo' },
+];
+
+const GASTOS_Q2_JR: Omit<Gasto, 'id' | 'quincena'>[] = [
+  { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1400, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Limpieza hogar', previsto: 500, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Comida', previsto: 3200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Com. fin sem.', previsto: 1000, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Luz', previsto: 250, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Agua', previsto: 180, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Gas', previsto: 100, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Mnt casa', previsto: 600, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Papel baño', previsto: 70, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Detergentes', previsto: 800, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Pasta y jabon', previsto: 50, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Minoxidil y pastilla', previsto: 180, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'hogar', descripcion: 'Comida Gigi', previsto: 200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ahorro', descripcion: 'Ahorro', previsto: 0, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ejercicio', descripcion: 'Ejercicio Ale', previsto: 450, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ejercicio', descripcion: 'Creatina', previsto: 100, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'ejercicio', descripcion: 'Ejercicio Richi', previsto: 200, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'credito', descripcion: 'Pago TC', previsto: 2100, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'adic', descripcion: 'Ale', previsto: 600, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'adic', descripcion: 'Pago papá', previsto: 0, pagado: false, tipo: 'fijo' },
+  { categoriaId: 'adic', descripcion: 'Alianza', previsto: 200, pagado: false, tipo: 'fijo' },
+];
 
 /**
  * Gastos de ejemplo, separados por quincena.
@@ -266,9 +326,9 @@ function seedPresupuesto(cfg: ConfigApp): Presupuesto {
   const bloque = (efectivo: number, valesMes: number): PresupuestoQuincena => ({
     dinero: { efectivo, vales: valesMes, nomina: 0 },
     ingresos: [
-      { id: 'nomina', concepto: 'Nomina', monto: efectivo },
-      { id: 'vales', concepto: 'Vales', monto: valesMes },
-      { id: 'efectivo', concepto: 'Efectivo', monto: 0 },
+      { id: 'efectivo', concepto: 'Nomina', monto: efectivo, saldo: efectivo },
+      { id: 'vales', concepto: 'Vales', monto: valesMes, saldo: valesMes },
+      { id: 'nomina', concepto: 'Efectivo', monto: 0, saldo: 0 },
     ],
   });
   // El periodo que no se usa queda VACIO de verdad: antes le quedaban los vales.
@@ -317,28 +377,47 @@ const KEYS_PERSISTIDAS = [
 
 function migratePresupuesto(raw: any): Presupuesto {
   const base: Presupuesto = { q1: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [] }, q2: { dinero: { efectivo: 13500, vales: 1345, nomina: 0 }, ingresos: [] }, men: { dinero: { efectivo: 0, vales: 0, nomina: 0 }, ingresos: [] } };
-  if (raw?.q1?.dinero && raw?.q1?.ingresos && raw?.q2?.dinero) {
-    // Lo guardado ya tiene el formato nuevo: solo se completa `men` si falta.
-    return { ...base, ...raw, men: raw.men ?? base.men };
-  }
-  const toDinero = (q: any): Dinero => {
-    if (q?.dinero) return q.dinero;
+  const toDinero = (q: any, defecto: Dinero): Dinero => {
+    if (q?.dinero) return { ...defecto, ...q.dinero };
     if (q?.efectivo !== undefined || q?.vales !== undefined || q?.nomina !== undefined) {
       return { efectivo: Number(q.efectivo ?? q.nomina ?? 0), vales: Number(q.vales ?? 0), nomina: Number(q.nomina ?? 0) };
     }
-    return { efectivo: 13500, vales: 1345, nomina: 0 };
+    return defecto;
   };
-  const toIngresos = (q: any): IngresoEntry[] => {
-    if (q?.ingresos && Array.isArray(q.ingresos)) return q.ingresos;
-    const list: IngresoEntry[] = [];
-    if (q?.efectivo !== undefined && q?.nomina === undefined) {
-      list.push({ id: 'nomina', concepto: 'Nomina', monto: Number(q.efectivo) || 0 });
-    } else if (q?.nomina !== undefined) list.push({ id: 'nomina', concepto: 'Nomina', monto: Number(q.nomina) || 0 });
-    if (q?.vales !== undefined) list.push({ id: 'vales', concepto: 'Vales', monto: Number(q.vales) || 0 });
-    if (list.length === 0) return [{ id: 'nomina', concepto: 'Nomina', monto: 13500 }, { id: 'vales', concepto: 'Vales', monto: 1345 }];
-    return list;
+  const idLegacy = (id: string): string => id === 'nomina' ? 'efectivo' : id === 'efectivo' ? 'nomina' : id;
+  const toIngresos = (q: any, dinero: Dinero): IngresoEntry[] => {
+    const saldoLegacy = (id: string, monto: number): number => id === 'efectivo' ? Number(dinero.efectivo) || 0 : id === 'vales' ? Number(dinero.vales) || 0 : id === 'nomina' ? Number(dinero.nomina) || 0 : monto;
+    const tieneDineroViejo = Object.prototype.hasOwnProperty.call(q ?? {}, 'efectivo') || Object.prototype.hasOwnProperty.call(q ?? {}, 'nomina') || Object.prototype.hasOwnProperty.call(q ?? {}, 'vales');
+    const crudo: any[] = Array.isArray(q?.ingresos)
+      ? q.ingresos
+      : tieneDineroViejo
+        ? [
+            { id: 'efectivo', concepto: 'Nomina', monto: Number(q?.efectivo) || 0 },
+            { id: 'vales', concepto: 'Vales', monto: Number(q?.vales) || 0 },
+            { id: 'nomina', concepto: 'Efectivo', monto: Number(q?.nomina) || 0 },
+          ]
+        : [
+            { id: 'efectivo', concepto: 'Nomina', monto: Number(dinero.efectivo) || 0 },
+            { id: 'vales', concepto: 'Vales', monto: Number(dinero.vales) || 0 },
+            { id: 'nomina', concepto: 'Efectivo', monto: Number(dinero.nomina) || 0 },
+          ];
+    return crudo.map((e: any, i: number) => {
+      const idAleatorio = Date.now().toString() + i;
+      const id = e?.saldo === undefined ? idLegacy(String(e?.id ?? idAleatorio)) : String(e?.id ?? idAleatorio);
+      const monto = Number(e?.monto) || 0;
+      const saldo = e?.saldo !== undefined ? Number(e.saldo) || 0 : saldoLegacy(id, monto);
+      return { id, concepto: String(e?.concepto ?? 'Ingreso'), monto, saldo };
+    });
   };
-  return { q1: { dinero: toDinero(raw?.q1), ingresos: toIngresos(raw?.q1) }, q2: { dinero: toDinero(raw?.q2), ingresos: toIngresos(raw?.q2) }, men: { dinero: toDinero(raw?.men), ingresos: toIngresos(raw?.men) } };
+  const bloque = (q: any, defecto: Dinero): PresupuestoQuincena => {
+    const dinero = toDinero(q, defecto);
+    return { dinero, ingresos: toIngresos(q, dinero) };
+  };
+  return {
+    q1: bloque(raw?.q1, base.q1.dinero),
+    q2: bloque(raw?.q2, base.q2.dinero),
+    men: bloque(raw?.men, base.men.dinero),
+  };
 }
 
 /** Valida una config guardada: si cambian las opciones, cae en el default. */
@@ -358,6 +437,7 @@ export class BudgetService {
 
   private _presupuesto$ = new BehaviorSubject<Presupuesto>(DEFAULT_PRESUPUESTO);
   private _gastos$ = new BehaviorSubject<Gasto[]>([]);
+  private _dashboardRefresh$ = new Subject<void>();
   private _imprevistos$ = new BehaviorSubject<Imprevisto[]>([]);
   private _pagosTC$ = new BehaviorSubject<PagoTC[]>(DEFAULT_PAGOS_TC);
   private _deudas$ = new BehaviorSubject<Deuda[]>([]);
@@ -365,6 +445,7 @@ export class BudgetService {
 
   presupuesto$ = this._presupuesto$.asObservable();
   gastos$ = this._gastos$.asObservable();
+  dashboardRefresh$ = this._dashboardRefresh$.asObservable();
   imprevistos$ = this._imprevistos$.asObservable();
   pagosTC$ = this._pagosTC$.asObservable();
   deudas$ = this._deudas$.asObservable();
@@ -393,8 +474,10 @@ export class BudgetService {
     const migrated = raw ? migratePresupuesto(raw) : seedPresupuesto(cfg);
     if (JSON.stringify(raw) !== JSON.stringify(migrated)) this.storage.set('presupuesto', migrated);
     this._presupuesto$.next(migrated);
-    const gastos = this.storage.get<Gasto[] | null>('gastos', null);
-    if (gastos) this._gastos$.next(gastos); else { const s = seedGastosConfig(cfg); this._gastos$.next(s); this.persistGastos(s); }
+    const rawGastos = this.storage.get<Gasto[] | null>('gastos', null);
+    const gastos = rawGastos ? rawGastos.map(g => this.normalizarGasto(g)) : seedGastosConfig(cfg);
+    this._gastos$.next(gastos);
+    if (!rawGastos || JSON.stringify(rawGastos) !== JSON.stringify(gastos)) this.persistGastos(gastos);
     this._imprevistos$.next(this.storage.get<Imprevisto[]>('imprevistos', []));
     const rawPagos = this.storage.get<any[]>('pagosTC', DEFAULT_PAGOS_TC);
     const migratedPagos: PagoTC[] = rawPagos.map((p: any) => {
@@ -434,9 +517,24 @@ export class BudgetService {
 
   getIngresos(q: Quincena): IngresoEntry[] { return this.getPresupuesto()[this.clave(q)].ingresos; }
   getIngresoTotal(q: Quincena): number { return this.getIngresos(q).reduce((s, e) => s + (Number(e.monto) || 0), 0); }
+  saldoIngreso(e: IngresoEntry): number { return Number(e.saldo ?? e.monto) || 0; }
   getDinero(q: Quincena): Dinero { return this.getPresupuesto()[this.clave(q)].dinero; }
-  getDineroTotal(q: Quincena): number { const d = this.getDinero(q); return (Number(d.efectivo) || 0) + (Number(d.vales) || 0) + (Number(d.nomina) || 0); }
+  getDineroTotal(q: Quincena): number { return this.getIngresos(q).reduce((s, e) => s + this.saldoIngreso(e), 0); }
   getMontoByConcepto(q: Quincena, concepto: string): number { const f = this.getIngresos(q).find(e => e.concepto.toLowerCase() === concepto.toLowerCase()); return f ? f.monto : 0; }
+  nombreFuente(id: string): string {
+    const keys: (keyof Presupuesto)[] = ['q1', 'q2', 'men'];
+    for (const key of keys) {
+      const e = this._presupuesto$.value[key].ingresos.find(x => x.id === id);
+      if (e) return e.concepto;
+    }
+    return id === 'efectivo' ? 'Efectivo' : id === 'vales' ? 'Vales/Despensa' : id === 'nomina' ? 'Nómina' : id;
+  }
+  saldoFuente(q: Quincena, fuente: string): number {
+    const ingresos = this.getIngresos(q);
+    const entry = ingresos.find(x => x.id === fuente)
+      ?? ingresos.find(x => x.concepto.toLowerCase() === fuente.toLowerCase());
+    return entry ? this.saldoIngreso(entry) : 0;
+  }
 
   updatePresupuesto(p: Presupuesto) { this.persistPresupuesto(p); }
   patchDinero(q: Quincena, patch: Partial<Dinero>) {
@@ -450,14 +548,20 @@ export class BudgetService {
   addIngreso(q: Quincena, concepto: string, monto: number) {
     const cur = this.getPresupuesto();
     const target = cur[this.clave(q)];
-    target.ingresos.push({ id: Date.now().toString(), concepto: concepto.trim() || 'Ingreso', monto: Number(monto) || 0 });
+    const valor = Number(monto) || 0;
+    target.ingresos.push({ id: Date.now().toString(), concepto: concepto.trim() || 'Ingreso', monto: valor, saldo: valor });
     this.persistPresupuesto(cur);
   }
   updateIngreso(q: Quincena, id: string, patch: Partial<IngresoEntry>) {
     const cur = this.getPresupuesto();
     const target = cur[this.clave(q)];
     const idx = target.ingresos.findIndex(e => e.id === id);
-    if (idx >= 0) { target.ingresos[idx] = { ...target.ingresos[idx], ...patch, monto: patch.monto !== undefined ? Number(patch.monto) || 0 : target.ingresos[idx].monto }; this.persistPresupuesto(cur); }
+    if (idx < 0) return;
+    const actual = target.ingresos[idx];
+    const monto = patch.monto !== undefined ? Number(patch.monto) || 0 : actual.monto;
+    const saldo = patch.saldo !== undefined ? Number(patch.saldo) || 0 : Math.max(0, this.saldoIngreso(actual) + monto - (Number(actual.monto) || 0));
+    target.ingresos[idx] = { ...actual, ...patch, monto, saldo };
+    this.persistPresupuesto(cur);
   }
   removeIngreso(q: Quincena, id: string) {
     const cur = this.getPresupuesto();
@@ -466,41 +570,126 @@ export class BudgetService {
     this.persistPresupuesto(cur);
   }
 
+  /** Mueve dinero de/para una fuente. `delta` es positivo al devolver. */
+  private patchFuente(q: Quincena, fuente: string, delta: number) {
+    const cur = this.getPresupuesto();
+    const bloque = cur[this.clave(q)];
+    let idx = bloque.ingresos.findIndex(e => e.id === fuente);
+    if (idx < 0) idx = bloque.ingresos.findIndex(e => e.concepto.toLowerCase() === fuente.toLowerCase());
+    if (idx < 0 && bloque.ingresos.length) idx = 0;
+    const actual = bloque.ingresos[idx];
+    if (!actual) return;
+    actual.saldo = Math.max(0, this.saldoIngreso(actual) + delta);
+    this.persistPresupuesto(cur);
+  }
+
   getGastos(q?: Quincena): Gasto[] { const all = this._gastos$.value; return q ? all.filter(g => g.quincena === q) : all; }
-  toggleGasto(id: string) {
-    const next = this._gastos$.value.map(g => {
-      if (g.id !== id) return g;
-      const gastado = Number(g.importeReal) || 0;
-      // Al marcar: gastado completo. Al desmarcar: se reinicia el gastado.
-      const nuevo = gastado >= g.previsto ? 0 : g.previsto;
-      return { ...g, importeReal: nuevo, pagado: nuevo >= g.previsto };
-    });
-    this._gastos$.next(next); this.persistGastos(next);
+  estadoGasto(g: Gasto): 'Pagado' | 'Parcial' | 'Pendiente' {
+    const previsto = Number(g.previsto) || 0;
+    if (previsto <= 0) return 'Pendiente';
+    const abonado = Number(g.importeReal) || 0;
+    if (g.pagado || abonado >= previsto) return 'Pagado';
+    if (abonado > 0) return 'Parcial';
+    return 'Pendiente';
+  }
+  private normalizarGasto(g: Gasto): Gasto {
+    return { ...g, pagado: this.estadoGasto(g) === 'Pagado' };
+  }
+  recargarGastos() {
+    const raw = this.storage.get<Gasto[] | null>('gastos', null);
+    const next = raw ? raw.map(g => this.normalizarGasto(g)) : seedGastosConfig(this._config$.value);
+    this._gastos$.next(next);
+    if (!raw || JSON.stringify(raw) !== JSON.stringify(next)) this.persistGastos(next);
   }
   addGasto(g: Omit<Gasto, 'id'>) {
     const gastado = Number(g.importeReal) || 0;
-    const gasto: Gasto = { ...g, id: Date.now().toString(), importeReal: gastado, pagado: g.pagado ?? (gastado >= g.previsto) };
+    const gasto = this.normalizarGasto({ ...g, id: Date.now().toString(), importeReal: gastado, abonos: g.abonos ?? [] } as Gasto);
     const next = [...this._gastos$.value, gasto];
     this._gastos$.next(next); this.persistGastos(next);
+    this._dashboardRefresh$.next();
   }
   removeGasto(id: string) { const next = this._gastos$.value.filter(g => g.id !== id); this._gastos$.next(next); this.persistGastos(next); }
   updateGasto(id: string, patch: Partial<Gasto>) {
     const next = this._gastos$.value.map(g => {
       if (g.id !== id) return g;
       const updated = { ...g, ...patch };
-      if (patch.importeReal !== undefined || patch.previsto !== undefined) {
-        const gastado = Number(updated.importeReal) || 0;
-        updated.pagado = gastado >= (Number(updated.previsto) || 0);
+      if (patch.importeReal !== undefined || patch.previsto !== undefined || patch.pagado !== undefined) {
+        return this.normalizarGasto(updated);
       }
       return updated;
     });
     this._gastos$.next(next); this.persistGastos(next);
   }
+  registrarAbonoGasto(id: string, monto: number, fuente: FuenteDinero, tipo: 'abono' | 'liquidacion'): boolean {
+    const gasto = this._gastos$.value.find(g => g.id === id);
+    if (!gasto || monto <= 0) return false;
+    const importe = Math.min(Math.max(0, Number(gasto.previsto) || 0), (Number(gasto.importeReal) || 0) + monto);
+    const aplicado = Math.max(0, importe - (Number(gasto.importeReal) || 0));
+    if (aplicado <= 0) return false;
+    const saldo = this.saldoFuente(gasto.quincena, fuente);
+    if (saldo < (Number(monto) || 0)) return false;
+    const gastoActualizado = this.normalizarGasto({
+      ...gasto,
+      abonos: [...(gasto.abonos ?? []), { id: `${Date.now()}-${Math.random().toString(16).slice(2)}`, fecha: new Date().toISOString().slice(0, 10), monto: aplicado, fuente, tipo }],
+      importeReal: importe,
+    } as Gasto);
+    this.patchFuente(gasto.quincena, fuente, -aplicado);
+    const next = this._gastos$.value.map(g => g.id === id ? gastoActualizado : g);
+    this._gastos$.next(next); this.persistGastos(next);
+    this._dashboardRefresh$.next();
+    return true;
+  }
+  eliminarAbonoGasto(id: string, abonoId: string) {
+    const gasto = this._gastos$.value.find(g => g.id === id);
+    const abono = gasto?.abonos?.find(a => a.id === abonoId);
+    if (!gasto || !abono) return;
+    const abonos = (gasto.abonos ?? []).filter(a => a.id !== abonoId);
+    const importeReal = abonos.reduce((s, a) => s + (Number(a.monto) || 0), 0);
+    const gastoActualizado = this.normalizarGasto({ ...gasto, abonos, importeReal } as Gasto);
+    this.patchFuente(gasto.quincena, abono.fuente, Number(abono.monto) || 0);
+    const next = this._gastos$.value.map(g => g.id === id ? gastoActualizado : g);
+    this._gastos$.next(next); this.persistGastos(next);
+    this._dashboardRefresh$.next();
+  }
+  limpiarAbonosGasto(id: string) {
+    const gasto = this._gastos$.value.find(g => g.id === id);
+    if (!gasto) return;
+    const devoluciones = (gasto.abonos ?? []).reduce((acc: Record<string, number>, a) => {
+      acc[a.fuente] = (acc[a.fuente] || 0) + (Number(a.monto) || 0);
+      return acc;
+    }, {});
+    for (const [fuente, monto] of Object.entries(devoluciones)) this.patchFuente(gasto.quincena, fuente, monto);
+    const next = this._gastos$.value.map(g => g.id === id ? { ...g, abonos: [], importeReal: 0, pagado: false } : g);
+    this._gastos$.next(next); this.persistGastos(next);
+    this._dashboardRefresh$.next();
+  }
 
   getImprevistos(q?: Quincena): Imprevisto[] { const all = this._imprevistos$.value; return q ? all.filter(i => i.quincena === q) : all; }
-  addImprevisto(i: Omit<Imprevisto, 'id'>) { const imp: Imprevisto = { ...i, id: Date.now().toString() }; const next = [...this._imprevistos$.value, imp]; this._imprevistos$.next(next); this.persistImprevistos(next); }
+  recargarImprevistos() {
+    const raw = this.storage.get<Imprevisto[] | null>('imprevistos', null);
+    const next = raw ?? [];
+    this._imprevistos$.next(next);
+    if (!raw) this.persistImprevistos(next);
+  }
+  addImprevisto(i: Omit<Imprevisto, 'id'>): boolean {
+    const monto = Number(i.importe) || 0;
+    const fuente = i.fuente || this.getIngresos(i.quincena)[0]?.id || '';
+    if (!fuente || monto <= 0 || this.saldoFuente(i.quincena, fuente) < monto) return false;
+    const imp: Imprevisto = { ...i, id: Date.now().toString(), fuente, importe: monto };
+    const next = [...this._imprevistos$.value, imp];
+    this._imprevistos$.next(next); this.persistImprevistos(next);
+    this.patchFuente(imp.quincena, fuente, -monto);
+    this._dashboardRefresh$.next();
+    return true;
+  }
   toggleImprevisto(id: string) { const next = this._imprevistos$.value.map(x => x.id === id ? { ...x, pagado: !x.pagado } : x); this._imprevistos$.next(next); this.persistImprevistos(next); }
-  removeImprevisto(id: string) { const next = this._imprevistos$.value.filter(x => x.id !== id); this._imprevistos$.next(next); this.persistImprevistos(next); }
+  removeImprevisto(id: string) {
+    const imp = this._imprevistos$.value.find(x => x.id === id);
+    const next = this._imprevistos$.value.filter(x => x.id !== id);
+    this._imprevistos$.next(next); this.persistImprevistos(next);
+    if (imp?.fuente) this.patchFuente(imp.quincena, imp.fuente, Number(imp.importe) || 0);
+    this._dashboardRefresh$.next();
+  }
 
   getPagosTC() { return this._pagosTC$.value; }
   togglePagoTC(id: string) { const next = this._pagosTC$.value.map(p => p.id === id ? { ...p, pagado: !p.pagado } : p); this._pagosTC$.next(next); this.storage.set('pagosTC', next); }

@@ -1,5 +1,4 @@
 ﻿import { Component, inject, ChangeDetectorRef } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonButton, IonButtons, ToastController } from '@ionic/angular';
 import { CurrencyPipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -17,7 +16,7 @@ const APP_VERSION = pkg['version'];
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonButton, IonButtons, FormsModule, CurrencyPipe],
+  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonButton, IonButtons, CurrencyPipe],
   template: `
   <ion-header class="hdr">
     <ion-toolbar>
@@ -131,7 +130,7 @@ const APP_VERSION = pkg['version'];
             }
 
             <!-- Letrero de la quincena. Es la formula de la hoja, tal cual:
-                 D3  = lo que traes = efectivo + vales + nomina (el bolsillo)
+                 D3  = lo que traes = suma de los saldos de tus ingresos
                  D12 = saldo total = ingreso total - gastos reales - imprevistos
                  =SI(D3<D12,"FALTA DINERO",SI(D3>D12,"TENGO DE MAS","TODO BIEN"))
                  Abajo se ven las cifras de la cuenta completa, para poder
@@ -153,31 +152,23 @@ const APP_VERSION = pkg['version'];
               </span>
             </div>
 
-            <!-- El dinero del bolsillo va al final: es el dato que se corrige
-                 de vez en cuando, no el que se consulta a diario.
-                 Se edita en el lugar: sin boton, se guarda solo al cambiar
-                 el valor o al salir del campo. -->
             <hr class="sep" />
-            <div class="money-edit">
-              <div class="row">
-                <span>Efectivo</span>
-                <input class="cell-inp num" type="number" [(ngModel)]="editVals[q].efectivo" (change)="saveEdit(q)" (blur)="saveEdit(q)" aria-label="Monto de efectivo">
+              <div class="money-edit">
+                <span class="money-edit-title">Cuanto debo tener en mi bolsillo</span>
+                @for (ing of getIngresos(q); track ing.id) {
+                  <div class="row">
+                    <span>{{ ing.concepto }}</span>
+                    <input class="cell-inp num" type="text" [value]="saldoIngreso(ing) | currency:'MXN':'symbol':'1.0-0'" readonly aria-readonly="true" [attr.aria-label]="'Monto disponible de ' + ing.concepto">
+                  </div>
+                }
+                @if (getIngresos(q).length === 0) {
+                  <div class="row"><span>Sin ingresos</span><input class="cell-inp num" type="text" value="$0" readonly aria-readonly="true"></div>
+                }
+                <div class="row money-total">
+                  <span>Total</span>
+                  <b>{{ ingreso(q) | currency:'MXN':'symbol':'1.0-0' }}</b>
+                </div>
               </div>
-              <div class="row">
-                <span>Vales</span>
-                <input class="cell-inp num" type="number" [(ngModel)]="editVals[q].vales" (change)="saveEdit(q)" (blur)="saveEdit(q)" aria-label="Monto de vales">
-              </div>
-              <div class="row">
-                <span>Nómina</span>
-                <input class="cell-inp num" type="number" [(ngModel)]="editVals[q].nomina" (change)="saveEdit(q)" (blur)="saveEdit(q)" aria-label="Monto de nómina">
-              </div>
-              <!-- Total de lo que hay en el bolsillo: la suma de los tres
-                   campos de arriba, que es la cifra que usa el letrero. -->
-              <div class="row money-total">
-                <span>Total</span>
-                <b>{{ ingreso(q) | currency:'MXN':'symbol':'1.0-0' }}</b>
-              </div>
-            </div>
           </div>
           }
         </div>
@@ -387,13 +378,12 @@ const APP_VERSION = pkg['version'];
     .sep{border:none;border-top:1px solid #eef3f9;margin:8px 0}
 
     .money-edit{display:flex;flex-direction:column;gap:2px}
+    .money-edit-title{font-size:13px;font-weight:600;letter-spacing:.04em;color:#7b701c;padding:2px 0}
     .money-edit .cell-inp{
-      width:120px;min-height:34px;text-align:right;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--c-text);
-      background:#f4faff;border:1px solid #cfe0ff;border-radius:10px;padding:5px 8px;font-family:inherit;transition:border-color .15s ease;
+      width:auto;min-height:0;text-align:right;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--c-text);
+      background:transparent;border:0;border-radius:0;padding:0;font-family:inherit;
     }
-    .money-edit .cell-inp:focus-visible{outline:none;border-color:var(--c-primary);background:#fff;box-shadow:0 0 0 3px rgba(0,100,250,.12)}
-    .money-edit .cell-inp::-webkit-outer-spin-button,.money-edit .cell-inp::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-    .money-edit .cell-inp{appearance:textfield;-moz-appearance:textfield}
+    .money-edit .cell-inp:focus-visible{outline:2px solid var(--c-primary);outline-offset:2px}
     .money-total{margin-top:4px;padding-top:8px;border-top:1px dashed #91beff}
     .money-total b{font-size:16px;font-variant-numeric:tabular-nums;font-weight:900;color:var(--c-primary)}
 
@@ -474,8 +464,6 @@ export class DashboardPage {
     if (this.quincenaActual !== 'TODO') return [this.quincenaActual];
     return this.budget.periodos();
   }
-  /** Copia de los montos del bolsillo, para los inputs editables. */
-  editVals: Record<string, any> = {};
   private manualToggle = new Set<string>();
 
   constructor() {
@@ -486,6 +474,7 @@ export class DashboardPage {
     this.applyAutoCollapse();
     this.refresh();
     this.budget.gastos$.subscribe(() => { this.refresh(); this.cdr.markForCheck(); });
+    this.budget.dashboardRefresh$.subscribe(() => { this.refresh(); this.cdr.markForCheck(); });
     this.budget.imprevistos$.subscribe(() => this.refresh());
     this.budget.presupuesto$.subscribe(p => { this.presupuesto = p; this.refresh(); });
     this.budget.config$.subscribe(() => { this.periodoValido(); this.applyAutoCollapse(); this.refresh(); });
@@ -504,14 +493,6 @@ export class DashboardPage {
   ionViewWillEnter() { this.refresh(); this.cdr.markForCheck(); }
   refresh() {
     this.presupuesto = this.budget.getPresupuesto();
-    // Los inputs editables leen de aca, asi que se recargan con lo guardado:
-    // si no, mostrarian 0 hasta tocar el campo. Segun el tipo de pago hay dos
-    // quincenas o un solo bloque mensual.
-    const montos: Record<string, any> = {};
-    for (const q of this.budget.periodos()) {
-      montos[q] = { efectivo: Number(this.efectivo(q)) || 0, vales: Number(this.vales(q)) || 0, nomina: Number(this.nomina(q)) || 0 };
-    }
-    this.editVals = montos;
     const cats = this.budget.categorias;
     // `total` suma todos los gastos del mes de esa categoria: en modo mensual
     // es la unica columna, en quincenas sirve para el "Total mes".
@@ -539,11 +520,10 @@ export class DashboardPage {
       .filter((d: any) => !(d.pagados > 0 && d.pagados >= d.pagos))
       .reduce((s: any, d: any) => s + (Number(d.saldo) || 0), 0);
   }
+  getIngresos(q: string) { return this.budget.getIngresos(q as any); }
+  saldoIngreso(ing: any) { return Number(ing.saldo ?? ing.monto) || 0; }
   getIngresoTotal(q: string) { return this.budget.getIngresoTotal(q as any); }
   ingreso(q: string) { return this.budget.getDineroTotal(q as any); }
-  efectivo(q: string) { return this.budget.getDinero(q as any).efectivo; }
-  vales(q: string) { return this.budget.getDinero(q as any).vales; }
-  nomina(q: string) { return this.budget.getDinero(q as any).nomina; }
   previstos(q: any) { return this.budget.resumenQuincena(q).previstos; }
   reales(q: any) { return this.budget.resumenQuincena(q).reales; }
   pendiente(q: any) { return this.budget.resumenQuincena(q).pendiente; }
@@ -586,7 +566,7 @@ export class DashboardPage {
   }
   /**
    * Letrero de la quincena. Es la formula de la hoja, tal cual:
-   *   D3  = lo que traes = efectivo + vales + nomina (el bolsillo)
+   *   D3  = lo que traes = saldo de los ingresos (el bolsillo)
    *   D12 = saldo total = ingreso total - gastos reales - gastos imprevistos
    *   =SI(D3<D12,"FALTA DINERO",SI(D3>D12,"TENGO DE MAS","TODO BIEN"))
    * Una sola funcion decide los tres casos, asi el mensaje y el color no se
@@ -671,15 +651,6 @@ export class DashboardPage {
       }
     }
     this.collapsed = abiertos;
-  }
-  /**
-   * Guarda los montos del bolsillo. Se llama solo al cambiar un campo o al
-   * salir de el: no hay boton de guardar porque se edita en el lugar.
-   */
-  saveEdit(q: any) {
-    const v = this.editVals[q];
-    this.budget.patchPresupuesto(q, { efectivo: Number(v.efectivo) || 0, vales: Number(v.vales) || 0, nomina: Number(v.nomina) || 0 });
-    this.refresh();
   }
   async sincronizar(): Promise<void> {
     try {

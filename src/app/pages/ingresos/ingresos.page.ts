@@ -76,7 +76,7 @@ export class IngresoModalComponent {
               @for (ing of getIngresos(q); track ing.id) {
                 <div class="ing-list">
                   <input class="cell-inp" [(ngModel)]="ing.concepto" (blur)="saveIngresoConcepto(q, ing)" placeholder="Concepto" aria-label="Concepto del ingreso">
-                  <input class="cell-inp num" type="number" [(ngModel)]="ing.monto" (change)="saveIngresoMonto(q, ing)" (blur)="saveIngresoMonto(q, ing)" aria-label="Monto del ingreso">
+                  <input class="cell-inp num" type="number" [ngModel]="montoDraft(ing)" (ngModelChange)="setMontoDraft(ing, $event)" (change)="saveIngresoMonto(q, ing)" (blur)="saveIngresoMonto(q, ing)" aria-label="Monto del ingreso">
                   <button type="button" class="icon-btn" (click)="removeIngreso(q, ing.id)" [attr.aria-label]="'Eliminar el ingreso ' + ing.concepto">
                     <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
                   </button>
@@ -151,6 +151,7 @@ export class IngresosPage {
   quincenaActual: FiltroQuincena = 'TODO';
   collapsed: Record<string, boolean> = { Q1: false, Q2: false, MEN: false };
   private manualToggle = new Set<string>();
+  private montosDraft: Record<string, any> = {};
 
   constructor() {
     addIcons({ addOutline, arrowBackOutline, chevronDownOutline, chevronUpOutline, trashOutline });
@@ -194,7 +195,14 @@ export class IngresosPage {
     const { data } = await modal.onWillDismiss();
     if (data && data.concepto) this.budget.addIngreso(q, data.concepto, Number(data.monto));
   }
-  saveIngresoMonto(q: any, ing: any) { this.budget.updateIngreso(q, ing.id, { monto: Number(ing.monto) || 0 }); }
+  montoDraft(ing: any) { return Object.prototype.hasOwnProperty.call(this.montosDraft, ing.id) ? this.montosDraft[ing.id] : ing.monto; }
+  setMontoDraft(ing: any, valor: any) { this.montosDraft[ing.id] = valor; }
+  saveIngresoMonto(q: any, ing: any) {
+    const draft = this.montosDraft[ing.id];
+    if (draft === undefined) return;
+    this.budget.updateIngreso(q, ing.id, { monto: Number(draft) || 0 });
+    delete this.montosDraft[ing.id];
+  }
   saveIngresoConcepto(q: any, ing: any) { this.budget.updateIngreso(q, ing.id, { concepto: ing.concepto }); }
   removeIngreso(q: any, id: string) { this.budget.removeIngreso(q, id); }
   goDashboard() { this.router.navigateByUrl('/tabs/dashboard'); }

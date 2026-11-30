@@ -1,10 +1,12 @@
 export type Quincena = 'Q1' | 'Q2' | 'MEN';
 export type FiltroQuincena = Quincena | 'TODO';
 export type GastoTipo = 'fijo' | 'manual';
+export type FuenteDinero = string;
+export interface AbonoGasto { id: string; fecha: string; monto: number; fuente: FuenteDinero; tipo: 'abono' | 'liquidacion'; }
 export interface Categoria { id: string; nombre: string; color: string; icono?: string; }
-export interface Gasto { id: string; quincena: Quincena; categoriaId: string; descripcion: string; previsto: number; pagado: boolean; importeReal?: number; fecha?: string; tipo: GastoTipo; }
-export interface Imprevisto { id: string; quincena: Quincena; fecha: string; importe: number; descripcion: string; pagado: boolean; }
-export interface IngresoEntry { id: string; concepto: string; monto: number; }
+export interface Gasto { id: string; quincena: Quincena; categoriaId: string; descripcion: string; previsto: number; pagado: boolean; importeReal?: number; abonos?: AbonoGasto[]; fecha?: string; tipo: GastoTipo; }
+export interface Imprevisto { id: string; quincena: Quincena; fecha: string; importe: number; descripcion: string; pagado: boolean; fuente?: FuenteDinero; }
+export interface IngresoEntry { id: string; concepto: string; monto: number; saldo?: number; }
 export interface Dinero { efectivo: number; vales: number; nomina: number; }
 export interface PresupuestoQuincena { dinero: Dinero; ingresos: IngresoEntry[]; }
 export interface Presupuesto { q1: PresupuestoQuincena; q2: PresupuestoQuincena; men: PresupuestoQuincena; }
