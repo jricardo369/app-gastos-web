@@ -14,9 +14,12 @@ export interface Deuda { id: string; nombre: string; fechaInicio: string; fechaF
 export interface PagoTC { id: string; fechaCompra: string; desc: string; monto: number; mensualidad: number; mensualidadPagada: number; montoTotal: number; pagado: boolean; }
 export interface Deudor { id: string; nombre: string; monto: number; faltaPago: boolean; }
 export interface Movimiento { id: string; fecha: string; descripcion: string; compras: number; abonos: number; }
+export interface MovConfig { fechaCorte: number; fechaPago: number; ppngi: number; numeroTarjeta: string; }
 
 /** Rango de ingreso mensual, en miles de pesos. */
-export type RangoIngreso = '8-15' | '15-20' | '20-40';
+export type RangoIngreso = '8-15' | '15-20' | '20-40' | 'personalizado';
+export type RangoPredefinido = Exclude<RangoIngreso, 'personalizado'>;
+export type ModoGastosReset = 'default' | 'seleccion' | 'vacio' | 'actuales';
 /** Como se cobra: en dos quincenas (Q1/Q2) o un solo pago mensual (MEN). */
 export type TipoPago = 'quincenas' | 'mensual';
 /** Tipo de membresia de la app. */
@@ -27,13 +30,28 @@ export interface ConfigApp {
   rango: RangoIngreso;
   tipoPago: TipoPago;
   membresia: TipoMembresia;
+  montoPersonalizado?: number;
 }
 
-/** Las tres opciones de rango, en el orden en que se ofrecen. */
+export interface ResetWizardResult {
+  config: ConfigApp;
+  modoGastos: ModoGastosReset;
+  categoriasSeleccionadas?: string[];
+}
+
+/** Opciones de ingreso, en el orden en que se ofrecen. */
 export const RANGOS: { id: RangoIngreso; etiqueta: string; detalle: string }[] = [
   { id: '8-15', etiqueta: '$8,000 a $15,000', detalle: 'Ingreso mensual' },
   { id: '15-20', etiqueta: '$15,000 a $20,000', detalle: 'Ingreso mensual' },
   { id: '20-40', etiqueta: '$20,000 a $40,000', detalle: 'Ingreso mensual' },
+  { id: 'personalizado', etiqueta: 'Escribir', detalle: 'Poné el monto exacto que entra' },
+];
+
+export const MODOS_GASTOS_RESET: { id: ModoGastosReset; etiqueta: string; detalle: string; icono: string }[] = [
+  { id: 'default', etiqueta: 'Gastos default', detalle: 'Todos los que corresponden a tu ingreso y tipo de pago', icono: 'list-outline' },
+  { id: 'seleccion', etiqueta: 'Seleccionar gastos default', detalle: 'Elegí solo las categorías que aplican', icono: 'checkbox-outline' },
+  { id: 'vacio', etiqueta: 'Sin gastos', detalle: 'Empezá con la lista vacía', icono: 'square-outline' },
+  { id: 'actuales', etiqueta: 'Mis gastos actuales', detalle: 'Conservá los que cargaste, sin pagos ni abonos', icono: 'save-outline' },
 ];
 
 export const TIPOS_PAGO: { id: TipoPago; etiqueta: string; detalle: string }[] = [
@@ -50,6 +68,7 @@ export type PeriodosCerrados = Record<string, string>;
 
 export interface BackupSnapshot {
   version: number;
+  categorias: Categoria[];
   presupuesto: Presupuesto;
   gastos: Gasto[];
   imprevistos: Imprevisto[];
@@ -59,7 +78,7 @@ export interface BackupSnapshot {
   deudores: Deudor[];
   deudoresLista: Deuda[];
   movimientos: Movimiento[];
-  movConfig: { fechaCorte: number; fechaPago: number; ppngi: number };
+  movConfig: MovConfig;
   quincenaActual: FiltroQuincena;
   periodosCerrados: PeriodosCerrados;
 }

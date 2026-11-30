@@ -1,16 +1,16 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon } from '@ionic/angular';
+import { IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon, IonInput } from '@ionic/angular';
 import { ModalController } from '@ionic/angular';
 import { BudgetService } from '../../core/services/budget.service';
 import { addIcons } from 'ionicons';
-import { calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline } from 'ionicons/icons';
-import { RANGOS, TIPOS_PAGO, MEMBRESIAS } from '../../core/models/budget.model';
-import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/models/budget.model';
+import { calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline, createOutline, listOutline, saveOutline, squareOutline, checkboxOutline } from 'ionicons/icons';
+import { RANGOS, TIPOS_PAGO, MODOS_GASTOS_RESET } from '../../core/models/budget.model';
+import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, TipoMembresia } from '../../core/models/budget.model';
 
 /**
- * Pantalla para elegir con que datos se restablece la app: rango de ingreso
- * y tipo de pago (dos quincenas o mensual).
+ * Pantalla para elegir con que datos se restablece la app: ingreso (rango o
+ * monto escrito), tipo de pago y con que gastos arrancar.
  *
  * Un paso por pantalla, con una sola pregunta cada uno: asi no hay que leer
  * todo junto y cada opcion se explica sola.
@@ -18,7 +18,7 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
 @Component({
   selector: 'app-reset-wizard',
   standalone: true,
-  imports: [IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon, FormsModule],
+  imports: [IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon, IonInput, FormsModule],
   template: `
   <ion-header class="hdr">
     <ion-toolbar>
@@ -37,7 +37,7 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
       <!-- Progreso: puntos, el actual mas grande. Dice en donde estas sin
            contar porcentajes que nadie lee. -->
       <div class="pasos" aria-hidden="true">
-        @for (p of [0,1,2]; track p) {
+        @for (p of pasos; track p) {
           <span class="paso-dot" [class.on]="p === paso" [class.hecho]="p < paso"></span>
         }
       </div>
@@ -52,7 +52,7 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
           @for (r of rangos; track r.id) {
             <button type="button" class="opcion" [class.on]="rango === r.id" role="radio"
                     [attr.aria-checked]="rango === r.id" (click)="rango = r.id">
-              <span class="op-ico"><ion-icon name="wallet-outline" aria-hidden="true"></ion-icon></span>
+              <span class="op-ico"><ion-icon [name]="iconoRango(r.id)" aria-hidden="true"></ion-icon></span>
               <span class="op-txt">
                 <b>{{ r.etiqueta }}</b>
                 <small>{{ r.detalle }}</small>
@@ -61,6 +61,14 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
             </button>
           }
         </div>
+
+        @if (rango === 'personalizado') {
+          <div class="card monto-card">
+            <ion-input label="Monto mensual" labelPlacement="stacked" type="number" min="1"
+                       [(ngModel)]="montoPersonalizado" placeholder="Ej. 16500"></ion-input>
+          </div>
+        }
+        @if (error) { <p class="err" role="alert">{{ error }}</p> }
       }
 
       <!-- ============ PASO 2: tipo de pago ============ -->
@@ -84,17 +92,58 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
         </div>
       }
 
-      <!-- ============ PASO 3: resumen y confirmar ============ -->
+      <!-- ============ PASO 3: con que gastos arrancar ============ -->
       @if (paso === 2) {
         <div class="cabeza">
+          <h1 class="titulo">¿Qué gastos cargamos?</h1>
+          <p class="sub">Elegí con qué lista querés arrancar.</p>
+        </div>
+        <div class="opciones" role="radiogroup" aria-label="Gastos al restablecer">
+          @for (m of modosGastos; track m.id) {
+            <button type="button" class="opcion" [class.on]="modoGastos === m.id" role="radio"
+                    [attr.aria-checked]="modoGastos === m.id" (click)="modoGastos = m.id">
+              <span class="op-ico"><ion-icon [name]="m.icono" aria-hidden="true"></ion-icon></span>
+              <span class="op-txt">
+                <b>{{ m.etiqueta }}</b>
+                <small>{{ m.detalle }}</small>
+              </span>
+              <span class="op-check" aria-hidden="true"></span>
+            </button>
+          }
+        </div>
+
+        @if (modoGastos === 'seleccion') {
+          <div class="card cats">
+            <b>Categorías a cargar</b>
+            <p class="sub">Elegí solo las que aplican. Se cargan los gastos default de cada una.</p>
+            <div class="cat-grid">
+              @for (c of categoriasDefault; track c.id) {
+                <button type="button" class="cat-chip" [class.on]="categoriaSeleccionada(c.id)"
+                        [attr.aria-pressed]="categoriaSeleccionada(c.id)" (click)="toggleCategoria(c.id)">
+                  <span class="cat-dot" [style.background]="c.color" aria-hidden="true"></span>
+                  <span>{{ c.nombre }}</span>
+                  <small>{{ conteoCategoriaDefault(c.id) }}</small>
+                </button>
+              }
+            </div>
+            @if (error) { <p class="err" role="alert">{{ error }}</p> }
+            <p class="cat-resumen">{{ resumenSeleccion }}</p>
+          </div>
+        }
+      }
+
+      <!-- ============ PASO 4: resumen y confirmar ============ -->
+      @if (paso === 3) {
+        <div class="cabeza">
           <h1 class="titulo">Todo listo</h1>
-          <p class="sub">Revisá antes de aplicar. Se borra lo que cargaste a mano y vuelven los datos de ejemplo.</p>
+          <p class="sub">Revisá antes de aplicar. Se borra lo que cargaste a mano.</p>
         </div>
 
         <div class="card resumen">
-          <div class="row"><span>Rango de ingreso</span><b>{{ etiquetaRango }}</b></div>
+          <div class="row"><span>Ingreso</span><b>{{ etiquetaRango }}</b></div>
           <div class="row"><span>Tipo de pago</span><b>{{ etiquetaPago }}</b></div>
-          <div class="row"><span>Gastos de ejemplo</span><b>{{ gastosEjemplo }}</b></div>
+          <div class="row"><span>Gastos</span><b>{{ etiquetaModoGastos }}</b></div>
+          <div class="row"><span>Cantidad</span><b>{{ resumenGastos }}</b></div>
         </div>
 
         <!-- Aviso destructivo: va al final, con el color semantico de "mal". -->
@@ -102,7 +151,7 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
           <span class="aviso-ico" aria-hidden="true"><ion-icon name="alert-circle-outline"></ion-icon></span>
           <div class="aviso-txt">
             <b>Esto borra tus datos actuales</b>
-            <span>Gastos, presupuesto, cuentas y movimientos vuelven a ser los de ejemplo. No se puede deshacer.</span>
+            <span>{{ avisoGastos }} No se puede deshacer.</span>
           </div>
         </div>
       }
@@ -110,7 +159,7 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
       <!-- Barra de accion: dentro del scroll pero pegada al borde inferior
            (sticky), para que el boton se vea siempre sin tapar el contenido. -->
       <div class="acciones">
-        @if (paso < 2) {
+        @if (paso < 3) {
           <button type="button" class="btn-primario" (click)="siguiente()">
             Continuar
             <ion-icon slot="end" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
@@ -174,6 +223,24 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
     content:'';position:absolute;inset:3px;border-radius:50%;background:var(--accent);
   }
 
+  .monto-card{padding:var(--sp-2) var(--sp-4)}
+  .monto-card ion-input{--padding-start:0;--padding-end:0;font-size:16px;color:var(--text-strong)}
+  .err{margin:0;color:var(--bad);font-size:12px;font-weight:700}
+
+  .cats{display:flex;flex-direction:column;gap:var(--sp-2)}
+  .cats>b{font-size:14px;color:var(--text-strong)}
+  .cat-grid{display:flex;flex-wrap:wrap;gap:8px}
+  .cat-chip{
+    display:flex;align-items:center;gap:6px;min-height:38px;padding:6px 10px;
+    border:1px solid var(--border);border-radius:var(--radius-pill);cursor:pointer;
+    background:var(--surface-sunken);font-family:inherit;font-size:13px;color:var(--text-body);
+  }
+  .cat-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .cat-chip.on{border-color:var(--accent);background:var(--info-bg);color:var(--text-strong);font-weight:800}
+  .cat-dot{width:10px;height:10px;flex:none;border-radius:50%}
+  .cat-chip small{color:var(--text-muted);font-variant-numeric:tabular-nums}
+  .cat-resumen{margin:0;font-size:12px;color:var(--text-muted)}
+
   .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
     box-shadow:var(--shadow);padding:var(--sp-4)}
   .resumen{display:flex;flex-direction:column;gap:2px}
@@ -214,28 +281,99 @@ import { ConfigApp, RangoIngreso, TipoPago, TipoMembresia } from '../../core/mod
   `]
 })
 export class ResetWizardComponent {
+  private modalCtrl = inject(ModalController);
+  private budget = inject(BudgetService);
+
+  pasos = [0, 1, 2, 3];
   paso = 0;
   rango: RangoIngreso = this.budget.getConfig().rango;
+  montoPersonalizado: number | null = this.budget.getConfig().montoPersonalizado ?? null;
   tipoPago: TipoPago = this.budget.getConfig().tipoPago;
   /** La membresia ya no se pregunta aca: se conserva la que esta guardada. */
   membresia: TipoMembresia = this.budget.getConfig().membresia;
+  modoGastos: ModoGastosReset = 'default';
+  error = '';
   rangos = RANGOS;
   tiposPago = TIPOS_PAGO;
+  modosGastos = MODOS_GASTOS_RESET;
+  categoriasDefault = this.budget.categoriasDefault();
+  categoriasSeleccionadas: string[] = [];
 
-  constructor(private modalCtrl: ModalController, private budget: BudgetService) {
-    addIcons({ calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline });
+  toggleCategoria(id: string) {
+    if (this.categoriasSeleccionadas.includes(id)) {
+      this.categoriasSeleccionadas = this.categoriasSeleccionadas.filter(c => c !== id);
+    } else {
+      this.categoriasSeleccionadas = [...this.categoriasSeleccionadas, id];
+    }
+    this.error = '';
+  }
+  categoriaSeleccionada(id: string): boolean { return this.categoriasSeleccionadas.includes(id); }
+  conteoCategoriaDefault(id: string): number {
+    return this.budget.gastosDefaultPara(this.config()).filter(g => g.categoriaId === id).length;
+  }
+  get resumenSeleccion(): string {
+    const list = this.budget.gastosDefaultPara(this.config()).filter(g => this.categoriasSeleccionadas.includes(g.categoriaId));
+    const total = list.reduce((s, g) => s + Number(g.previsto || 0), 0);
+    return `${list.length} gastos seleccionados · ${this.fmtMonto(total)}`;
   }
 
-  get etiquetaRango(): string { return this.rangos.find(r => r.id === this.rango)?.etiqueta ?? ''; }
+  constructor() {
+    addIcons({ calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline, createOutline, listOutline, saveOutline, squareOutline, checkboxOutline });
+  }
+
+  iconoRango(id: RangoIngreso): string { return id === 'personalizado' ? 'create-outline' : 'wallet-outline'; }
+
+  get etiquetaRango(): string {
+    return this.rango === 'personalizado'
+      ? this.fmtMonto(Number(this.montoPersonalizado) || 0)
+      : this.rangos.find(r => r.id === this.rango)?.etiqueta ?? '';
+  }
   get etiquetaPago(): string { return this.tiposPago.find(t => t.id === this.tipoPago)?.etiqueta ?? ''; }
-  /** Cuantos gastos de ejemplo trae la combinacion elegida. */
-  get gastosEjemplo(): string {
-    return `${this.budget.resumenPorConfig(this.config()).gastos} gastos`;
+  get etiquetaModoGastos(): string { return this.modosGastos.find(m => m.id === this.modoGastos)?.etiqueta ?? ''; }
+  get resumenGastos(): string {
+    if (this.modoGastos === 'vacio') return '0 gastos';
+    if (this.modoGastos === 'actuales') return `${this.budget.getGastos().length} gastos actuales limpios`;
+    if (this.modoGastos === 'seleccion') {
+      const list = this.budget.gastosDefaultPara(this.config()).filter(g => this.categoriasSeleccionadas.includes(g.categoriaId));
+      const total = list.reduce((s, g) => s + Number(g.previsto || 0), 0);
+      return `${list.length} gastos · ${this.fmtMonto(total)}`;
+    }
+    const resumen = this.budget.resumenPorConfig(this.config());
+    return `${resumen.gastos} gastos · ${this.fmtMonto(resumen.previstos)}`;
   }
-  private config(): ConfigApp { return { rango: this.rango, tipoPago: this.tipoPago, membresia: this.membresia }; }
+  get avisoGastos(): string {
+    if (this.modoGastos === 'actuales') return 'Se conservan tus gastos limpios (sin pagos ni abonos) y tus categorías; presupuesto, cuentas y movimientos vuelven a ser de ejemplo.';
+    if (this.modoGastos === 'vacio') return 'La lista de gastos queda vacía; presupuesto, cuentas y movimientos vuelven a ser de ejemplo.';
+    if (this.modoGastos === 'seleccion') return 'Se cargan solo los gastos default de las categorías que seleccionaste; el resto vuelve a ser de ejemplo.';
+    return 'Gastos, presupuesto, cuentas y movimientos vuelven a ser los de ejemplo.';
+  }
 
-  siguiente() { if (this.paso < 2) this.paso++; }
+  private fmtMonto(n: number): string { return `$${n.toLocaleString('es-MX')}`; }
+  private config(): ConfigApp {
+    const cfg: ConfigApp = { rango: this.rango, tipoPago: this.tipoPago, membresia: this.membresia };
+    return this.rango === 'personalizado' ? { ...cfg, montoPersonalizado: Number(this.montoPersonalizado) || 0 } : cfg;
+  }
+
+  siguiente() {
+    if (this.paso === 0 && this.rango === 'personalizado' && !(Number(this.montoPersonalizado) > 0)) {
+      this.error = 'Poné un monto mayor a 0 para seguir.';
+      return;
+    }
+    if (this.paso === 2 && this.modoGastos === 'seleccion' && this.categoriasSeleccionadas.length === 0) {
+      this.error = 'Elegí al menos una categoría para seguir.';
+      return;
+    }
+    this.error = '';
+    if (this.paso < 3) this.paso++;
+  }
   atras() { if (this.paso === 0) this.modalCtrl.dismiss(null, 'cancel'); else this.paso--; }
   /** Se confirma: ademas de los datos va el rol, que es lo que mira el perfil. */
-  aplicar() { this.modalCtrl.dismiss(this.config(), 'confirm'); }
+  aplicar() {
+    const resultado: ResetWizardResult = {
+      config: this.config(),
+      modoGastos: this.modoGastos,
+      ...(this.modoGastos === 'seleccion' ? { categoriasSeleccionadas: this.categoriasSeleccionadas } : {})
+    };
+    this.modalCtrl.dismiss(resultado, 'confirm');
+  }
 }

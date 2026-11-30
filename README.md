@@ -226,22 +226,22 @@ Config raíz: `angular.json` (output `www/`, budgets 2MB warn/5MB err, lint, tes
 - **Registro** (`pages/registro`): alta con usuario, nombre, correo, contraseña (6+) y plan mensual/anual.
 - **Dashboard** (`pages/dashboard`): selector Q1/Q2/TODO, totales, resumen, saldo previsto, detalle por quincena, cuentas pendientes, gastos por categoría y bolsillo editable; botones de sincronizar y cerrar periodo (ambos suben snapshot).
 - **Ingresos** (`pages/ingresos`): selector Q1/Q2/TODO, total del periodo y CRUD de ingresos por quincena. Comparte el estado `presupuesto` con el dashboard, que sigue usándolo para sus cálculos.
-- **Gastos** (`pages/gastos`): gastos fijos y manuales agrupados por 10 categorías (hogar, escuelas, carro, ejercicio, crédito, la marina, adic., impv., ahorro, ropa), toggle pagado, CRUD + imprevistos con fecha.
+- **Gastos** (`pages/gastos`): gastos fijos y manuales agrupados por categorías configurables, toggle pagado, CRUD + imprevistos con fecha.
 - **Cuentas** (`pages/cuentas`): selector en el header entre **Deudas** (deudas generales y pagos de tarjeta a meses) y **Me deben** (`deudoresLista` con fechas, desc, pagos/pagados y vencimientos). CRUD e historial en ambas vistas.
 - **Movimientos** (`pages/movimientos`): libro compras/abonos con fecha, config `movConfig` (fechaCorte 13, fechaPago 6, ppngi 1280).
-- **Perfil** (`pages/perfil`): usuario, membresía real, último respaldo y sincronización manual.
+- **Perfil** (`pages/perfil`): usuario, membresía real, último respaldo, sincronización manual, CRUD de categorías (crear, editar y borrar solo si no tienen gastos) y wizard de restablecimiento: ingreso por rango o monto escrito, tipo de pago y gastos de ejemplo / vacíos / actuales.
 - **Sin membresía** (`pages/sin-membresia`): bloquea la app pero conserva los datos locales.
 
 ## Core: modelos y servicios
 
-**Modelos** (`core/models/budget.model.ts`): `Quincena`, `FiltroQuincena`, `Categoria`, `Gasto`, `Imprevisto`, `IngresoEntry`, `Dinero`, `Presupuesto`, `Deuda`, `PagoTC`, `Deudor`, `Movimiento`, `BackupSnapshot`, `PeriodosCerrados`.
+**Modelos** (`core/models/budget.model.ts`): `Quincena`, `FiltroQuincena`, `Categoria`, `Gasto`, `Imprevisto`, `IngresoEntry`, `Dinero`, `Presupuesto`, `Deuda`, `PagoTC`, `Deudor`, `Movimiento`, `ConfigApp`, `ResetWizardResult`, `BackupSnapshot`, `PeriodosCerrados`.
 
 **StorageService**: `get/set/remove` con prefijo `gastos_`, JSON + fallback en memoria fuera del navegador.
 
 **BudgetService**:
-- Observables: `presupuesto$`, `gastos$`, `imprevistos$`, `pagosTC$`, `deudas$`, `deudores$`, `deudoresLista$`, `movimientos$`, `movConfig$`, `quincenaActual$`.
-- Seeds al primer arranque: presupuesto Q1/Q2 ($13,500 nómina + $1,345 vales), ~34 gastos fijos por quincena, 10 pagos TC ejemplo, movimientos ejemplo, 1 deudor ejemplo.
-- Migraciones automáticas de formato viejo de `presupuesto` y `pagosTC`.
+- Observables: `categorias$`, `presupuesto$`, `gastos$`, `imprevistos$`, `pagosTC$`, `deudas$`, `deudores$`, `deudoresLista$`, `movimientos$`, `movConfig$`, `quincenaActual$`.
+- Seeds al primer arranque: 10 categorías por defecto, presupuesto Q1/Q2 ($13,500 nómina + $1,345 vales), ~34 gastos fijos por quincena, 10 pagos TC ejemplo, movimientos ejemplo, 1 deudor ejemplo. El wizard también acepta un monto mensual escrito y elige los gastos ejemplo según ese monto.
+- Migraciones automáticas de formato viejo de `presupuesto`, `pagosTC` y `categorias`.
 - CRUD completo + `resumenQuincena(q)`, `breakdownCategoria(q)`, `snapshot()` y `marcarPeriodoCerrado(clave)`.
 
 **AuthService**:
@@ -274,7 +274,7 @@ Config raíz: `angular.json` (output `www/`, budgets 2MB warn/5MB err, lint, tes
 
 ## Datos locales (keys `gastos_*`)
 
-`auth_user, auth_token, auth_membresia, auth_membresia_activa, presupuesto, gastos, imprevistos, pagosTC, config, deudas, deudores, deudoresLista, movimientos, movConfig, quincenaActual, periodosCerrados, ultimo_respaldo`. Borrar `localStorage` restaura los seeds y cierra la sesión.
+`auth_user, auth_token, auth_membresia, auth_membresia_activa, categorias, presupuesto, gastos, imprevistos, pagosTC, config, deudas, deudores, deudoresLista, movimientos, movConfig, quincenaActual, periodosCerrados, ultimo_respaldo`. Borrar `localStorage` restaura los seeds y cierra la sesión.
 
 ## Deploy web (EC2, puerto 80 `/app-gastos/`)
 

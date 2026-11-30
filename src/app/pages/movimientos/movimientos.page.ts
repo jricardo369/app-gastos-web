@@ -60,6 +60,12 @@ export class MovModalComponent {
       <div class="card head-card">
         <span class="lbl">Saldo de la tarjeta</span>
         <b class="money big">{{ saldoFinal | currency:'MXN':'symbol':'1.0-0' }}</b>
+        <div class="tarjeta-num">
+          <span class="lbl">Número de tarjeta</span>
+          <input class="num-inp" type="text" [ngModel]="numeroTarjetaDraft" (ngModelChange)="numeroTarjetaDraft=$event"
+                 (change)="guardarNumeroTarjeta()" (blur)="guardarNumeroTarjeta()"
+                 placeholder="Agregar número" aria-label="Número de tarjeta">
+        </div>
         <div class="stats">
           <div class="stat"><span class="lbl">Corte</span><b class="money">día {{cfg.fechaCorte}}</b></div>
           <div class="stat"><span class="lbl">Pago</span><b class="money">día {{cfg.fechaPago}}</b></div>
@@ -132,6 +138,13 @@ export class MovModalComponent {
   .head-card > .lbl{color:#3f6ea8;font-size:11px;font-weight:800;letter-spacing:.01em}
   .head-card .money.big{margin-top:1px;font-size:30px;line-height:1.15;letter-spacing:-.03em;color:var(--c-primary);
     font-family:var(--font-display);font-weight:900;font-variant-numeric:tabular-nums}
+  .tarjeta-num{display:flex;align-items:center;gap:8px;margin-top:8px;padding:7px 9px;
+    background:#f5f9ff;border:1px solid #dceeff;border-radius:10px}
+  .tarjeta-num .lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#5f7392;white-space:nowrap}
+  .tarjeta-num .num-inp{flex:1;min-width:0;border:0;background:transparent;text-align:right;
+    font-family:var(--font-display);font-size:14px;font-weight:800;color:var(--c-primary-dark);font-variant-numeric:tabular-nums}
+  .tarjeta-num .num-inp::placeholder{color:var(--text-faint);font-family:'Nunito',sans-serif;font-weight:600}
+  .tarjeta-num .num-inp:focus-visible{outline:2px solid var(--c-primary);outline-offset:2px;border-radius:6px}
   .head-card .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px;
     padding-top:8px;border-top:1px solid #cfe8ff}
   .head-card .stat{display:flex;flex-direction:column;gap:1px;min-width:0;padding:3px 0;
@@ -188,6 +201,7 @@ export class MovModalComponent {
 })
 export class MovimientosPage {
   cfg = this.budget.getMovConfig();
+  numeroTarjetaDraft = this.cfg.numeroTarjeta || '';
   movimientos: any[] = [];
   rows: any[] = [];
   totalCompras = 0;
@@ -197,7 +211,7 @@ export class MovimientosPage {
     addIcons({ addOutline, cashOutline, eyeOutline, createOutline, chevronForwardOutline, cardOutline });
     this.refresh();
     this.budget.movimientos$.subscribe(()=>this.refresh());
-    this.budget.movConfig$.subscribe(c=>this.cfg=c);
+    this.budget.movConfig$.subscribe(c=>{ this.cfg=c; this.numeroTarjetaDraft=c.numeroTarjeta || ''; });
   }
   /** Fechas en ISO a formato local corto, igual que en las otras pestañas. */
   private readonly fmtFecha = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -207,8 +221,14 @@ export class MovimientosPage {
     if (isNaN(d.getTime())) return iso;
     return this.fmtFecha.format(d).replace(/\.$/, '');
   }
+  guardarNumeroTarjeta(){
+    const numeroTarjeta = String(this.numeroTarjetaDraft || '').trim();
+    if (numeroTarjeta === (this.cfg.numeroTarjeta || '')) return;
+    this.budget.setMovConfig({ ...this.cfg, numeroTarjeta });
+  }
   refresh(){
     this.cfg = this.budget.getMovConfig();
+    this.numeroTarjetaDraft = this.cfg.numeroTarjeta || '';
     this.movimientos = this.budget.getMovimientos();
     let saldo = 19800;
     const sorted = [...this.movimientos].sort((a,b)=> a.fecha.localeCompare(b.fecha));
@@ -251,11 +271,12 @@ export class MovimientosPage {
         { name:'corte', type:'number', value:String(this.cfg.fechaCorte), placeholder:'Fecha corte' },
         { name:'pago', type:'number', value:String(this.cfg.fechaPago), placeholder:'Fecha pago' },
         { name:'ppngi', type:'number', value:String(this.cfg.ppngi), placeholder:'PPNGI' },
+        { name:'numeroTarjeta', type:'text', value:this.cfg.numeroTarjeta || '', placeholder:'Número de tarjeta' },
       ],
       buttons: [
         { text:'Cancelar', role:'cancel' },
         { text:'Guardar', handler: (d)=>{
-            this.budget.setMovConfig({ fechaCorte:Number(d.corte)||13, fechaPago:Number(d.pago)||6, ppngi:Number(d.ppngi)||1280 });
+            this.budget.setMovConfig({ fechaCorte:Number(d.corte)||13, fechaPago:Number(d.pago)||6, ppngi:Number(d.ppngi)||1280, numeroTarjeta:String(d.numeroTarjeta || '').trim() });
             return true;
           }
         }

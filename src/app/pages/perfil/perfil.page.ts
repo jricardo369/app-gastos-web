@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonButton, IonButtons, IonText, ModalController, AlertController } from '@ionic/angular';
 import { CurrencyPipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -6,9 +7,9 @@ import { BudgetService } from '../../core/services/budget.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BackupEstado, BackupService } from '../../core/services/backup.service';
 import { addIcons } from 'ionicons';
-import { chevronBackOutline, checkmarkCircleOutline, refreshOutline, calendarOutline, cardOutline, logOutOutline } from 'ionicons/icons';
+import { addOutline, chevronBackOutline, checkmarkCircleOutline, refreshOutline, calendarOutline, cardOutline, createOutline, logOutOutline, listOutline } from 'ionicons/icons';
 import { ResetWizardComponent } from './reset-wizard.component';
-import { RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp } from '../../core/models/budget.model';
+import { Categoria, RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp, ResetWizardResult } from '../../core/models/budget.model';
 
 @Component({
   selector: 'app-perfil',
@@ -120,9 +121,20 @@ import { RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp } from '../../core/models/bud
         </ion-button>
       </div>
 
+      <div class="card categorias-nav">
+        <div class="config-head">
+          <span class="lbl">Categorías</span>
+          <span class="badge">{{ categorias.length }}</span>
+        </div>
+        <p class="config-hint">Administrá las categorías para clasificar tus gastos (hogar, carro, ahorro, etc.).</p>
+        <ion-button expand="block" fill="outline" (click)="irCategorias()">
+          <ion-icon slot="start" name="list-outline" aria-hidden="true"></ion-icon> Ver y agregar categorías
+        </ion-button>
+      </div>
+
       <div class="card danger">
         <span class="lbl">Restablecer datos</span>
-        <p class="danger-txt">Te pregunta el rango de ingreso y cómo te pagan, y carga los datos de ejemplo de esa combinación. Borra lo que cargaste a mano. No se puede deshacer.</p>
+        <p class="danger-txt">Te pregunta cuánto entra al mes (o lo escribís), cómo te pagan y con qué gastos arrancar: de ejemplo, vacíos o los que ya usás. No se puede deshacer.</p>
         <ion-button expand="block" color="danger" fill="outline" (click)="abrirWizard()">
           <ion-icon slot="start" name="refresh-outline"></ion-icon> Restablecer datos
         </ion-button>
@@ -195,6 +207,7 @@ import { RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp } from '../../core/models/bud
   .bar > span{display:block;height:100%;background:var(--positive);border-radius:var(--radius-pill)}
   .top-row b{text-align:right}
 
+
   .danger{border-color:#f3b0b0;background:var(--bad-bg)}
   .danger-txt{margin:2px 0 var(--sp-4);font-size:13px;color:var(--text-body)}
   `]
@@ -208,6 +221,7 @@ export class PerfilPage {
   private alertCtrl = inject(AlertController);
 
   topCategorias: { id: string; nombre: string; color: string; total: number; pct: number }[] = [];
+  categorias: Categoria[] = this.budget.getCategorias();
   config: ConfigApp = this.budget.getConfig();
   estadoSync: BackupEstado = { sincronizando: false, ultimo: null, error: null };
 
@@ -218,8 +232,9 @@ export class PerfilPage {
   pctMes = 0;
 
   constructor() {
-    addIcons({ chevronBackOutline, checkmarkCircleOutline, refreshOutline, calendarOutline, cardOutline, logOutOutline });
+    addIcons({ addOutline, chevronBackOutline, checkmarkCircleOutline, refreshOutline, calendarOutline, cardOutline, createOutline, logOutOutline, listOutline });
     this.backup.estado$.subscribe(estado => this.estadoSync = estado);
+    this.budget.categorias$.subscribe(() => this.refresh());
     this.budget.gastos$.subscribe(() => this.refresh());
     this.budget.imprevistos$.subscribe(() => this.refresh());
     this.budget.presupuesto$.subscribe(() => this.refresh());
@@ -262,6 +277,7 @@ export class PerfilPage {
   }
 
   private refresh() {
+    this.categorias = this.budget.getCategorias();
     // Los periodos reales: dos quincenas o el mes, segun la config.
     const qs = this.budget.periodos();
     this.config = this.budget.getConfig();
@@ -301,19 +317,28 @@ export class PerfilPage {
     await alert.present();
   }
 
-  get etiquetaRango(): string { return RANGOS.find(r => r.id === this.config.rango)?.etiqueta ?? ''; }
+  get etiquetaRango(): string {
+    return this.config.rango === 'personalizado'
+      ? `$${Number(this.config.montoPersonalizado || 0).toLocaleString('es-MX')}`
+      : RANGOS.find(r => r.id === this.config.rango)?.etiqueta ?? '';
+  }
   get etiquetaPago(): string { return TIPOS_PAGO.find(t => t.id === this.config.tipoPago)?.etiqueta ?? ''; }
   get etiquetaMembresia(): string { return MEMBRESIAS.find(m => m.id === this.config.membresia)?.etiqueta ?? ''; }
 
+  irCategorias() { this.router.navigateByUrl('/tabs/categorias'); }
+
   /**
-   * Abre el wizard de restablecer: ahi se elige rango de ingreso y tipo de
-   * pago (dos quincenas o mensual). Si se confirma, se aplican los datos de
-   * ejemplo de esa combinacion.
+   * Abre el wizard de restablecer: ahi se elige el ingreso, el tipo de pago y
+   * si los gastos vuelven a ejemplo, quedan vacios o se conservan.
    */
   async abrirWizard() {
     const modal = await this.modalCtrl.create({ component: ResetWizardComponent, breakpoints: [0, 0.9], initialBreakpoint: 0.9, handle: true, cssClass: 'wz-90' });
     await modal.present();
     const { data, role } = await modal.onWillDismiss();
-    if (role === 'confirm' && data) { this.budget.resetConConfig(data); this.refresh(); }
+    if (role === 'confirm' && data) {
+      const resultado = data as ResetWizardResult;
+      this.budget.resetConConfig(resultado.config, resultado.modoGastos, resultado.categoriasSeleccionadas ?? []);
+      this.refresh();
+    }
   }
 }

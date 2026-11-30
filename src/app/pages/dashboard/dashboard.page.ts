@@ -474,6 +474,7 @@ export class DashboardPage {
     this.applyAutoCollapse();
     this.refresh();
     this.budget.gastos$.subscribe(() => { this.refresh(); this.cdr.markForCheck(); });
+    this.budget.categorias$.subscribe(() => { this.refresh(); this.cdr.markForCheck(); });
     this.budget.dashboardRefresh$.subscribe(() => { this.refresh(); this.cdr.markForCheck(); });
     this.budget.imprevistos$.subscribe(() => this.refresh());
     this.budget.presupuesto$.subscribe(p => { this.presupuesto = p; this.refresh(); });

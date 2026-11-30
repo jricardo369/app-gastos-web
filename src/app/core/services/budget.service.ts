@@ -1,9 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { StorageService } from './storage.service';
-import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, FuenteDinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, ConfigApp, RangoIngreso, TipoPago, TipoMembresia, BackupSnapshot, PeriodosCerrados } from '../models/budget.model';
+import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, FuenteDinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, MovConfig, ConfigApp, RangoIngreso, RangoPredefinido, ModoGastosReset, TipoPago, TipoMembresia, BackupSnapshot, PeriodosCerrados } from '../models/budget.model';
 
-const CATEGORIAS: Categoria[] = [
+const COLOR_CATEGORIA = /^#[0-9a-f]{6}$/i;
+
+const DEFAULT_CATEGORIAS: Categoria[] = [
   { id: 'hogar', nombre: 'Hogar', color: '#a8a4ff' },
   { id: 'escuelas', nombre: 'Escuelas', color: '#ffe18f' },
   { id: 'carro', nombre: 'Carro', color: '#b8a6e8' },
@@ -33,7 +35,7 @@ const DEFAULT_PRESUPUESTO: Presupuesto = {
  * la app deja de leer esto y usa los datos del dispositivo.
  *
  * Campos: categoriaId, descripcion, previsto, pagado, tipo.
- * Las categorias validas estan en CATEGORIAS mas abajo.
+ * Las categorias validas estan en DEFAULT_CATEGORIAS mas arriba.
  */
 const GASTOS_Q1_JR: Omit<Gasto, 'id' | 'quincena'>[] = [
   { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1400, pagado: false, tipo: 'fijo' },
@@ -93,7 +95,7 @@ const GASTOS_Q2_JR: Omit<Gasto, 'id' | 'quincena'>[] = [
  * la app deja de leer esto y usa los datos del dispositivo.
  *
  * Campos: categoriaId, descripcion, previsto, pagado, tipo.
- * Las categorias validas estan en CATEGORIAS mas abajo.
+ * Las categorias validas estan en DEFAULT_CATEGORIAS mas arriba.
  */
 const GASTOS_Q1: Omit<Gasto, 'id' | 'quincena'>[] = [
   { categoriaId: 'hogar', descripcion: 'Gasolina', previsto: 1400, pagado: false, tipo: 'fijo' },
@@ -294,7 +296,7 @@ const GASTOS_MEN_20_40: Omit<Gasto, 'id' | 'quincena'>[] = [
 ];
 
 /** Los juegos de cada rango, partidos en dos quincenas. */
-const GASTOS_POR_RANGO: Record<RangoIngreso, { q1: Omit<Gasto, 'id' | 'quincena'>[]; q2: Omit<Gasto, 'id' | 'quincena'>[]; men: Omit<Gasto, 'id' | 'quincena'>[] }> = {
+const GASTOS_POR_RANGO: Record<RangoPredefinido, { q1: Omit<Gasto, 'id' | 'quincena'>[]; q2: Omit<Gasto, 'id' | 'quincena'>[]; men: Omit<Gasto, 'id' | 'quincena'>[] }> = {
   '8-15': { q1: GASTOS_Q1_8_15, q2: GASTOS_Q2_8_15, men: GASTOS_MEN_8_15 },
   '15-20': { q1: GASTOS_Q1_15_20, q2: GASTOS_Q2_15_20, men: GASTOS_MEN_15_20 },
   '20-40': { q1: GASTOS_Q1, q2: GASTOS_Q2, men: GASTOS_MEN_20_40 },
@@ -304,17 +306,27 @@ const GASTOS_POR_RANGO: Record<RangoIngreso, { q1: Omit<Gasto, 'id' | 'quincena'
  * Lo que entra por quincena (o por mes) en cada rango: sirve para los datos de
  * ejemplo de presupuesto e ingresos.
  */
-const INGRESO_POR_RANGO: Record<RangoIngreso, { mes: number; vales: number }> = {
+const INGRESO_POR_RANGO: Record<RangoPredefinido, { mes: number; vales: number }> = {
   '8-15': { mes: 12000, vales: 900 },
   '15-20': { mes: 18000, vales: 1200 },
   '20-40': { mes: 27000, vales: 1345 },
 };
 
+function rangoPorMonto(monto: number): RangoPredefinido {
+  if (monto <= 15000) return '8-15';
+  if (monto <= 20000) return '15-20';
+  return '20-40';
+}
+
+function rangoEfectivo(cfg: ConfigApp): RangoPredefinido {
+  return cfg.rango === 'personalizado' ? rangoPorMonto(Number(cfg.montoPersonalizado) || 0) : cfg.rango;
+}
+
 /** Los gastos de ejemplo que corresponden a la config elegida. */
 function seedGastosConfig(cfg: ConfigApp): Gasto[] {
   const marcar = (items: Omit<Gasto, 'id' | 'quincena'>[], q: Quincena): Gasto[] =>
     items.map((g, i) => ({ ...g, quincena: q, id: `${q}-${i}-${g.descripcion}` }));
-  const juegos = GASTOS_POR_RANGO[cfg.rango];
+  const juegos = GASTOS_POR_RANGO[rangoEfectivo(cfg)];
   return cfg.tipoPago === 'mensual'
     ? marcar(juegos.men, 'MEN')
     : [...marcar(juegos.q1, 'Q1'), ...marcar(juegos.q2, 'Q2')];
@@ -322,7 +334,9 @@ function seedGastosConfig(cfg: ConfigApp): Gasto[] {
 
 /** El presupuesto inicial (efectivo / vales / nomina + ingresos) de la config. */
 function seedPresupuesto(cfg: ConfigApp): Presupuesto {
-  const { mes, vales } = INGRESO_POR_RANGO[cfg.rango];
+  const { mes, vales } = cfg.rango === 'personalizado'
+    ? { mes: Number(cfg.montoPersonalizado) || 0, vales: 0 }
+    : INGRESO_POR_RANGO[cfg.rango];
   const bloque = (efectivo: number, valesMes: number): PresupuestoQuincena => ({
     dinero: { efectivo, vales: valesMes, nomina: 0 },
     ingresos: [
@@ -370,7 +384,7 @@ const DEFAULT_MOVIMIENTOS: Movimiento[] = [
  * vuelva a leer los defaults. Si se agrega una clave nueva, sumarla aqui.
  */
 const KEYS_PERSISTIDAS = [
-  'presupuesto', 'gastos', 'imprevistos', 'pagosTC', 'config',
+  'categorias', 'presupuesto', 'gastos', 'imprevistos', 'pagosTC', 'config',
   'deudas', 'deudores', 'deudoresLista', 'movimientos', 'movConfig', 'quincenaActual',
   'periodosCerrados',
 ] as const;
@@ -423,17 +437,49 @@ function migratePresupuesto(raw: any): Presupuesto {
 /** Valida una config guardada: si cambian las opciones, cae en el default. */
 function migrateConfig(raw: any): ConfigApp {
   const c = raw ?? {};
-  const rango: RangoIngreso = ['8-15', '15-20', '20-40'].includes(c.rango) ? c.rango : DEFAULT_CONFIG.rango;
+  const montoPersonalizado = Number(c.montoPersonalizado) || 0;
+  const personalizadoValido = c.rango === 'personalizado' && montoPersonalizado > 0;
+  const rango: RangoIngreso = personalizadoValido
+    ? 'personalizado'
+    : ['8-15', '15-20', '20-40'].includes(c.rango) ? c.rango : DEFAULT_CONFIG.rango;
   const tipoPago: TipoPago = c.tipoPago === 'mensual' || c.tipoPago === 'quincenas' ? c.tipoPago : DEFAULT_CONFIG.tipoPago;
   const membresia: TipoMembresia = c.membresia === 'anual' ? 'anual' : 'mensual';
-  return { rango, tipoPago, membresia };
+  return { rango, tipoPago, membresia, ...(rango === 'personalizado' ? { montoPersonalizado } : {}) };
+}
+
+function migrarCategorias(raw: any): Categoria[] {
+  const defaults = DEFAULT_CATEGORIAS.map(c => ({ ...c }));
+  if (!Array.isArray(raw)) return defaults;
+  const ids = new Set<string>();
+  const nombres = new Set<string>();
+  const categorias: Categoria[] = [];
+  for (const item of raw) {
+    const id = String(item?.id ?? '').trim();
+    const nombre = String(item?.nombre ?? '').trim();
+    if (!id || !nombre || ids.has(id)) continue;
+    const clave = nombre.toLocaleLowerCase('es-MX');
+    if (nombres.has(clave)) continue;
+    const color = String(item?.color ?? '');
+    categorias.push({
+      id,
+      nombre,
+      color: COLOR_CATEGORIA.test(color) ? color : '#ddd',
+      ...(typeof item?.icono === 'string' ? { icono: item.icono } : {}),
+    });
+    ids.add(id);
+    nombres.add(clave);
+  }
+  return categorias.length ? categorias : defaults;
 }
 
 
 @Injectable({ providedIn: 'root' })
 export class BudgetService {
   private storage = inject(StorageService);
-  categorias = CATEGORIAS;
+
+  private _categorias$ = new BehaviorSubject<Categoria[]>(DEFAULT_CATEGORIAS.map(c => ({ ...c })));
+  categorias$ = this._categorias$.asObservable();
+  get categorias(): Categoria[] { return this._categorias$.value; }
 
   private _presupuesto$ = new BehaviorSubject<Presupuesto>(DEFAULT_PRESUPUESTO);
   private _gastos$ = new BehaviorSubject<Gasto[]>([]);
@@ -454,7 +500,7 @@ export class BudgetService {
   deudoresLista$ = this._deudoresLista$.asObservable();
   private _movimientos$ = new BehaviorSubject<Movimiento[]>([]);
   movimientos$ = this._movimientos$.asObservable();
-  private _movConfig$ = new BehaviorSubject<{fechaCorte:number, fechaPago:number, ppngi:number}>({fechaCorte:13, fechaPago:6, ppngi:1280});
+  private _movConfig$ = new BehaviorSubject<MovConfig>({fechaCorte:13, fechaPago:6, ppngi:1280, numeroTarjeta:''});
   movConfig$ = this._movConfig$.asObservable();
 
   private _config$ = new BehaviorSubject<ConfigApp>(DEFAULT_CONFIG);
@@ -474,8 +520,22 @@ export class BudgetService {
     const migrated = raw ? migratePresupuesto(raw) : seedPresupuesto(cfg);
     if (JSON.stringify(raw) !== JSON.stringify(migrated)) this.storage.set('presupuesto', migrated);
     this._presupuesto$.next(migrated);
+
+    const rawCategorias = this.storage.get<any>('categorias', null);
+    let categorias = migrarCategorias(rawCategorias);
     const rawGastos = this.storage.get<Gasto[] | null>('gastos', null);
-    const gastos = rawGastos ? rawGastos.map(g => this.normalizarGasto(g)) : seedGastosConfig(cfg);
+    let gastos = rawGastos ? rawGastos.map(g => this.normalizarGasto(g)) : seedGastosConfig(cfg);
+    const idsCategorias = new Set(categorias.map(c => c.id));
+    const huerfanos = Array.from(new Set(gastos.map(g => g.categoriaId).filter(id => id && !idsCategorias.has(id))));
+    if (huerfanos.length) {
+      const sinCategoria = categorias.find(c => c.id === 'sin-categoria') ?? { id: 'sin-categoria', nombre: 'Sin categoría', color: '#ddd' };
+      if (!categorias.some(c => c.id === sinCategoria.id)) categorias = [...categorias, sinCategoria];
+      gastos = gastos.map(g => g.categoriaId === sinCategoria.id || huerfanos.includes(g.categoriaId)
+        ? { ...g, categoriaId: sinCategoria.id }
+        : g);
+    }
+    this._categorias$.next(categorias);
+    if (JSON.stringify(rawCategorias) !== JSON.stringify(categorias)) this.persistCategorias(categorias);
     this._gastos$.next(gastos);
     if (!rawGastos || JSON.stringify(rawGastos) !== JSON.stringify(gastos)) this.persistGastos(gastos);
     this._imprevistos$.next(this.storage.get<Imprevisto[]>('imprevistos', []));
@@ -494,15 +554,80 @@ export class BudgetService {
     this._deudores$.next(this.storage.get<Deudor[]>('deudores', [{ id: '1', nombre: 'Miguel An...', monto: 360, faltaPago: true }]));
     this._deudoresLista$.next(this.storage.get<Deuda[]>('deudoresLista', []));
     this._movimientos$.next(this.storage.get<Movimiento[]>('movimientos', DEFAULT_MOVIMIENTOS));
-    this._movConfig$.next(this.storage.get<{fechaCorte:number, fechaPago:number, ppngi:number}>('movConfig', {fechaCorte:13, fechaPago:6, ppngi:1280}));
+    const rawMovConfig = this.storage.get<any>('movConfig', null);
+    const movConfig: MovConfig = {
+      fechaCorte: Number(rawMovConfig?.fechaCorte) || 13,
+      fechaPago: Number(rawMovConfig?.fechaPago) || 6,
+      ppngi: Number(rawMovConfig?.ppngi) || 1280,
+      numeroTarjeta: String(rawMovConfig?.numeroTarjeta ?? ''),
+    };
+    if (JSON.stringify(rawMovConfig) !== JSON.stringify(movConfig)) this.storage.set('movConfig', movConfig);
+    this._movConfig$.next(movConfig);
   }
 
+  private persistCategorias(v: Categoria[]) { this.storage.set('categorias', v); }
   private persistGastos(v: Gasto[]) { this.storage.set('gastos', v); }
   private persistImprevistos(v: Imprevisto[]) { this.storage.set('imprevistos', v); }
   private persistPresupuesto(p: Presupuesto) {
     const bloque = (b: PresupuestoQuincena) => ({ dinero: { ...b.dinero }, ingresos: b.ingresos.map((i: IngresoEntry) => ({ ...i })) });
     const clone: Presupuesto = { q1: bloque(p.q1), q2: bloque(p.q2), men: bloque(p.men) };
     this.storage.set('presupuesto', clone); this._presupuesto$.next(clone);
+  }
+
+  getCategorias(): Categoria[] { return this._categorias$.value.map(c => ({ ...c })); }
+  nombreCategoria(id: string): string { return this._categorias$.value.find(c => c.id === id)?.nombre ?? 'Sin categoría'; }
+  colorCategoria(id: string): string { return this._categorias$.value.find(c => c.id === id)?.color ?? '#ddd'; }
+  categoriaExiste(id: string): boolean { return this._categorias$.value.some(c => c.id === id); }
+  cantidadGastosCategoria(id: string): number { return this._gastos$.value.filter(g => g.categoriaId === id).length; }
+
+  private validarCategoria(dto: { nombre?: string; color?: string }, id?: string): string | null {
+    const nombre = String(dto.nombre ?? '').trim();
+    if (!nombre) return 'Poné un nombre para la categoría';
+    if (!COLOR_CATEGORIA.test(String(dto.color ?? ''))) return 'Elegí un color válido';
+    const clave = nombre.toLocaleLowerCase('es-MX');
+    if (this._categorias$.value.some(c => c.id !== id && c.nombre.trim().toLocaleLowerCase('es-MX') === clave)) {
+      return 'Ya existe una categoría con ese nombre';
+    }
+    return null;
+  }
+
+  addCategoria(dto: Omit<Categoria, 'id'>): { ok: boolean; error?: string; categoria?: Categoria } {
+    const error = this.validarCategoria(dto);
+    if (error) return { ok: false, error };
+    const categoria: Categoria = {
+      id: `cat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      nombre: dto.nombre.trim(),
+      color: dto.color.trim(),
+      ...(dto.icono ? { icono: dto.icono } : {}),
+    };
+    const next = [...this._categorias$.value, categoria];
+    this._categorias$.next(next);
+    this.persistCategorias(next);
+    return { ok: true, categoria };
+  }
+
+  updateCategoria(id: string, patch: Partial<Omit<Categoria, 'id'>>): { ok: boolean; error?: string } {
+    const actual = this._categorias$.value.find(c => c.id === id);
+    if (!actual) return { ok: false, error: 'No encontramos esa categoría' };
+    const candidato = { ...actual, ...patch };
+    const error = this.validarCategoria(candidato, id);
+    if (error) return { ok: false, error };
+    const next = this._categorias$.value.map(c => c.id === id
+      ? { ...c, nombre: candidato.nombre.trim(), color: candidato.color.trim() }
+      : c);
+    this._categorias$.next(next);
+    this.persistCategorias(next);
+    return { ok: true };
+  }
+
+  deleteCategoria(id: string): { ok: boolean; error?: string } {
+    if (this._categorias$.value.length <= 1) return { ok: false, error: 'Debe quedar al menos una categoría' };
+    if (this.cantidadGastosCategoria(id) > 0) return { ok: false, error: 'No se puede borrar: hay gastos que usan esta categoría' };
+    const next = this._categorias$.value.filter(c => c.id !== id);
+    if (next.length === this._categorias$.value.length) return { ok: false, error: 'No encontramos esa categoría' };
+    this._categorias$.next(next);
+    this.persistCategorias(next);
+    return { ok: true };
   }
 
   /** 'Q1' | 'Q2' | 'MEN' -> la clave del presupuesto. Un solo lugar. */
@@ -602,6 +727,7 @@ export class BudgetService {
     if (!raw || JSON.stringify(raw) !== JSON.stringify(next)) this.persistGastos(next);
   }
   addGasto(g: Omit<Gasto, 'id'>) {
+    if (!this.categoriaExiste(g.categoriaId)) return;
     const gastado = Number(g.importeReal) || 0;
     const gasto = this.normalizarGasto({ ...g, id: Date.now().toString(), importeReal: gastado, abonos: g.abonos ?? [] } as Gasto);
     const next = [...this._gastos$.value, gasto];
@@ -610,6 +736,7 @@ export class BudgetService {
   }
   removeGasto(id: string) { const next = this._gastos$.value.filter(g => g.id !== id); this._gastos$.next(next); this.persistGastos(next); }
   updateGasto(id: string, patch: Partial<Gasto>) {
+    if (patch.categoriaId !== undefined && !this.categoriaExiste(patch.categoriaId)) return;
     const next = this._gastos$.value.map(g => {
       if (g.id !== id) return g;
       const updated = { ...g, ...patch };
@@ -712,8 +839,8 @@ export class BudgetService {
   addMovimiento(m: Omit<Movimiento,'id'>){ const n: Movimiento={...m, id: Date.now().toString()}; const next=[...this._movimientos$.value, n]; this._movimientos$.next(next); this.storage.set('movimientos', next); }
   updateMovimiento(id:string, patch:Partial<Movimiento>){ const next=this._movimientos$.value.map(x=>x.id===id?{...x,...patch}:x); this._movimientos$.next(next); this.storage.set('movimientos', next); }
   removeMovimiento(id:string){ const next=this._movimientos$.value.filter(x=>x.id!==id); this._movimientos$.next(next); this.storage.set('movimientos', next); }
-  getMovConfig(){ return this._movConfig$.value; }
-  setMovConfig(c:{fechaCorte:number, fechaPago:number, ppngi:number}){ this._movConfig$.next(c); this.storage.set('movConfig', c); }
+  getMovConfig(): MovConfig { return this._movConfig$.value; }
+  setMovConfig(c: MovConfig){ this._movConfig$.next(c); this.storage.set('movConfig', c); }
 
   private clonar<T>(valor: T): T { return JSON.parse(JSON.stringify(valor)) as T; }
 
@@ -728,6 +855,7 @@ export class BudgetService {
   snapshot(): BackupSnapshot {
     return {
       version: 1,
+      categorias: this.clonar(this.getCategorias()),
       presupuesto: this.clonar(this.getPresupuesto()),
       gastos: this.clonar(this.getGastos()),
       imprevistos: this.clonar(this._imprevistos$.value),
@@ -768,32 +896,58 @@ export class BudgetService {
   }
 
   /**
-   * Restablece con la config que se eligio en el wizard: borra lo capturado a
-   * mano y carga los datos de ejemplo del rango y del tipo de pago elegidos.
+   * Restablece con la config que se eligio en el wizard. Los gastos pueden
+   * volver a los default, filtrarse por categoria, quedar vacios o conservar
+   * los actuales limpios (sin pagos ni abonos).
    * No recarga la pagina: actualiza los observables para que se vea al toque.
    */
-  resetConConfig(cfg: ConfigApp) {
+  resetConConfig(cfg: ConfigApp, modo: ModoGastosReset = 'default', categoriasSeleccionadas: string[] = []) {
     const limpio = migrateConfig(cfg);
+    const gastosActuales = this.clonar(this.getGastos());
+    const seleccion = categoriasSeleccionadas.length ? categoriasSeleccionadas : DEFAULT_CATEGORIAS.map(c => c.id);
     this.storage.set('config', limpio);
     this._config$.next(limpio);
-    // Borra lo del usuario y siembra lo del rango elegido.
+    const categorias = modo === 'actuales' ? this.getCategorias()
+      : modo === 'seleccion' ? this.categoriasDefault().filter(c => seleccion.includes(c.id))
+      : this.categoriasDefault();
+    this._categorias$.next(categorias);
+    this.persistCategorias(categorias);
+    // Borra lo del usuario y siembra lo que corresponda segun el modo elegido.
     for (const key of ['gastos', 'imprevistos', 'deudas', 'deudores', 'deudoresLista', 'movimientos', 'periodosCerrados'] as const) this.storage.remove(key);
-    this._gastos$.next(seedGastosConfig(limpio)); this.persistGastos(this._gastos$.value);
+    const defaults = () => this.gastosDefaultPara(limpio);
+    const gastos = modo === 'default' ? defaults()
+      : modo === 'seleccion' ? defaults().filter(g => seleccion.includes(g.categoriaId))
+      : modo === 'vacio' ? []
+      : gastosActuales.map(g => this.normalizarGasto({
+          ...g,
+          previsto: Number(g.previsto) || 0,
+          importeReal: 0,
+          abonos: [],
+          pagado: false,
+          quincena: limpio.tipoPago === 'mensual' ? 'MEN' : (g.quincena === 'MEN' ? 'Q1' : g.quincena),
+        }));
+    this._gastos$.next(gastos); this.persistGastos(gastos);
     this._imprevistos$.next([]); this.persistImprevistos([]);
     this._pagosTC$.next(DEFAULT_PAGOS_TC.map(p => ({ ...p }))); this.storage.set('pagosTC', this._pagosTC$.value);
     this._deudas$.next([]); this.storage.set('deudas', []);
     this._deudores$.next([{ id: '1', nombre: 'Miguel An...', monto: 360, faltaPago: true }]); this.storage.set('deudores', this._deudores$.value);
     this._deudoresLista$.next([]); this.storage.set('deudoresLista', []);
     this._movimientos$.next(DEFAULT_MOVIMIENTOS.map(m => ({ ...m }))); this.storage.set('movimientos', this._movimientos$.value);
-    this._movConfig$.next({ fechaCorte: 13, fechaPago: 6, ppngi: 1280 }); this.storage.set('movConfig', this._movConfig$.value);
+    this._movConfig$.next({ fechaCorte: 13, fechaPago: 6, ppngi: 1280, numeroTarjeta: '' }); this.storage.set('movConfig', this._movConfig$.value);
     this.persistPresupuesto(seedPresupuesto(limpio));
     // El periodo activo vuelve al general: si queda en Q2 y ahora es mensual,
     // el dashboard no tendria con que comparar.
     this.setQuincenaActual('TODO');
   }
 
+  /** Categorias de fabrica, para el wizard de restablecimiento. */
+  categoriasDefault(): Categoria[] { return DEFAULT_CATEGORIAS.map(c => ({ ...c })); }
+
+  /** Los gastos default de una config, ya con id. */
+  gastosDefaultPara(cfg: ConfigApp): Gasto[] { return seedGastosConfig(migrateConfig(cfg)); }
+
   /** Los defaults de gastos de la config actual, ya con id. */
-  gastosPorDefecto(): Gasto[] { return seedGastosConfig(this._config$.value); }
+  gastosPorDefecto(): Gasto[] { return this.gastosDefaultPara(this._config$.value); }
 
   /**
    * Resumen de los datos de ejemplo de una config, sin aplicarla: sirve para
@@ -820,7 +974,7 @@ export class BudgetService {
     const map = new Map<string, number>();
     gastos.forEach(g => map.set(g.categoriaId, (map.get(g.categoriaId) || 0) + g.previsto));
     return Array.from(map.entries()).map(([id, total]) => ({
-      categoria: this.categorias.find(c => c.id === id)!,
+      categoria: this._categorias$.value.find(c => c.id === id) ?? { id, nombre: this.nombreCategoria(id), color: this.colorCategoria(id) },
       total, previo: total
     }));
   }

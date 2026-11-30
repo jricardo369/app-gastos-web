@@ -45,6 +45,11 @@ describe('ResetWizardComponent', () => {
 
     await tocarBoton();
     expect(comp.paso).toBe(2);
+    expect(texto()).toContain('¿Qué gastos cargamos?');
+    expect(await barra()).toContain('Continuar');
+
+    await tocarBoton();
+    expect(comp.paso).toBe(3);
     expect(texto()).toContain('Todo listo');
     expect(await barra()).toContain('Restablecer con estos datos');
   });
@@ -55,24 +60,47 @@ describe('ResetWizardComponent', () => {
     await tocarBoton();
     expect(texto()).not.toContain('Tipo de membresía');
     await tocarBoton();
+    expect(texto()).not.toContain('Tipo de membresía');
+    await tocarBoton();
     expect(texto()).not.toContain('Datos de pago');
     expect(texto()).not.toContain('Pagar');
   });
 
-  it('confirma con rol confirm y devuelve la config elegida', async () => {
+  it('confirma con rol confirm y devuelve la config y el modo elegidos', async () => {
     await barra();
     await tocarBoton();          // rango -> tipo de pago
-    await tocarBoton();          // tipo de pago -> resumen
-    expect(texto()).toContain('Todo listo');
-
+    await tocarBoton();          // tipo de pago -> gastos
     comp.rango = '15-20';
     comp.tipoPago = 'mensual';
+    comp.modoGastos = 'vacio';
+    await tocarBoton();          // gastos -> resumen
+    expect(texto()).toContain('Todo listo');
+    expect(texto()).toContain('Sin gastos');
+
     await tocarBoton();          // Restablecer con estos datos
 
     expect(dismiss).toHaveBeenCalledWith(
-      { rango: '15-20', tipoPago: 'mensual', membresia: comp.membresia },
+      {
+        config: { rango: '15-20', tipoPago: 'mensual', membresia: comp.membresia },
+        modoGastos: 'vacio',
+      },
       'confirm'
     );
+  });
+
+  it('pide un monto valido al elegir Escribir', async () => {
+    await barra();
+    comp.rango = 'personalizado';
+    comp.montoPersonalizado = 0;
+    await fixture.whenStable();
+
+    await tocarBoton();
+    expect(comp.paso).toBe(0);
+    expect(texto()).toContain('Poné un monto mayor a 0 para seguir.');
+
+    comp.montoPersonalizado = 16500;
+    await tocarBoton();
+    expect(comp.paso).toBe(1);
   });
 
   it('cancelar en el primer paso cierra sin datos', () => {

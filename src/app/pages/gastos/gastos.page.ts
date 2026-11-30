@@ -3,11 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonButton, IonInput, IonSelect, IonSelectOption, IonText, ModalController, IonButtons, AlertController } from '@ionic/angular';
 import { CurrencyPipe } from '@angular/common';
 import { BudgetService } from '../../core/services/budget.service';
-import { Gasto, Imprevisto, IngresoEntry, Quincena } from '../../core/models/budget.model';
+import { Categoria, Gasto, Imprevisto, IngresoEntry, Quincena } from '../../core/models/budget.model';
 import { addIcons } from 'ionicons';
 import { chevronDownOutline, chevronUpOutline, addOutline, chevronForwardOutline, trashOutline, walletOutline, alertCircleOutline, calendarOutline, informationCircleOutline } from 'ionicons/icons';
-
-const ORDEN_CATEGORIAS = ['hogar', 'escuelas', 'ejercicio', 'credito', 'lamarina', 'adic', 'impv'];
 
 @Component({
   selector: 'app-gasto-modal',
@@ -17,9 +15,12 @@ const ORDEN_CATEGORIAS = ['hogar', 'escuelas', 'ejercicio', 'credito', 'lamarina
   <ion-header><ion-toolbar><ion-title>{{ isEdit ? 'Editar gasto' : 'Nuevo gasto' }}</ion-title><ion-buttons slot="end"><ion-button (click)="cancel()">Cerrar</ion-button></ion-buttons></ion-toolbar></ion-header>
   <ion-content class="ion-padding">
     <div class="field">
-      <ion-select label="Categoría" labelPlacement="stacked" [(ngModel)]="categoriaId">
-        <ion-select-option value="hogar">Hogar</ion-select-option><ion-select-option value="escuelas">Escuelas</ion-select-option><ion-select-option value="carro">Carro</ion-select-option><ion-select-option value="ejercicio">Ejercicio</ion-select-option><ion-select-option value="credito">Trj crédito</ion-select-option><ion-select-option value="lamarina">La Marina</ion-select-option><ion-select-option value="adic">Adic.</ion-select-option><ion-select-option value="impv">Impv.</ion-select-option><ion-select-option value="ahorro">Ahorro</ion-select-option><ion-select-option value="ropa">Ropa</ion-select-option>
-      </ion-select>
+        <ion-select label="Categoría" labelPlacement="stacked" [(ngModel)]="categoriaId">
+          @for (c of categorias; track c.id) {
+            <ion-select-option [value]="c.id">{{ c.nombre }}</ion-select-option>
+          }
+        </ion-select>
+
       @if (isEdit && cambioCategoria) {
         <span class="antes">Antes: {{ nombreCategoria(originalCategoriaId) }}</span>
       }
@@ -70,7 +71,8 @@ const ORDEN_CATEGORIAS = ['hogar', 'escuelas', 'ejercicio', 'credito', 'lamarina
   `],
 })
 export class GastoModalComponent {
-  @Input() categoriaId: string = 'hogar';
+  @Input() categoriaId: string = '';
+  @Input() categorias: Categoria[] = [];
   @Input() descripcion: string = '';
   @Input() previsto: any = null;
   /** En modo edicion devuelve update:true para que la pagina no duplique el gasto. */
@@ -81,22 +83,17 @@ export class GastoModalComponent {
   @Input() originalPrevisto: any = null;
   error = '';
 
-  private readonly CAT_NOMBRES: Record<string, string> = {
-    hogar: 'Hogar', escuelas: 'Escuelas', carro: 'Carro', ejercicio: 'Ejercicio',
-    credito: 'Trj crédito', lamarina: 'La Marina', adic: 'Adic.', impv: 'Impv.',
-    ahorro: 'Ahorro', ropa: 'Ropa',
-  };
-
   get cambioDescripcion(): boolean { return this.descripcion.trim() !== this.originalDescripcion; }
   get cambioPrevisto(): boolean { return Number(this.previsto) !== Number(this.originalPrevisto); }
   get cambioCategoria(): boolean { return this.categoriaId !== this.originalCategoriaId; }
   get hayCambios(): boolean { return this.cambioDescripcion || this.cambioPrevisto || this.cambioCategoria; }
 
-  nombreCategoria(id: string): string { return this.CAT_NOMBRES[id] || id || '-'; }
+  nombreCategoria(id: string): string { return this.categorias.find(c => c.id === id)?.nombre ?? 'Sin categoría'; }
 
   constructor(private modalCtrl: ModalController) {}
   cancel(){ this.modalCtrl.dismiss(null); }
   save(){
+    if (!this.categorias.some(c => c.id === this.categoriaId)) { this.error = 'Elegí una categoría'; return; }
     if (!this.descripcion?.trim()) { this.error = 'Poné una descripción'; return; }
     if (this.previsto === null || this.previsto === '' || Number(this.previsto) < 0) { this.error = 'Poné un monto válido'; return; }
     if (this.isEdit && !this.hayCambios) { this.error = 'No cambiaste nada'; return; }
@@ -319,15 +316,22 @@ export class ImprevistoModalComponent {
             </div>
             <span class="money">{{ impTotal(q) | currency:'MXN':'symbol':'1.0-0' }}</span>
           </div>
-          <div class="list">
+          <div class="list imp-list">
             @for (i of imprevistos(q); track i.id){
-              <div class="li">
-                <div class="li-body">
-                  <span class="li-title">{{ i.descripcion }}</span>
-                  <span class="li-sub"><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ i.fecha }}</span>
+              <div class="imp-row">
+                <time class="imp-date" [attr.datetime]="i.fecha" [attr.aria-label]="impFechaLarga(i.fecha)">
+                  <b>{{ impDia(i.fecha) }}</b>
+                  <small>{{ impMes(i.fecha) }}</small>
+                </time>
+                <div class="imp-info">
+                  <span class="imp-title">{{ i.descripcion }}</span>
+                  <span class="imp-meta">
+                    @if (i.fuente) { <span class="imp-tag">{{ fuenteLabel(i.fuente) }}</span> }
+                    <span class="imp-tag" [class.pagada]="i.pagado" [class.pendiente]="!i.pagado">{{ i.pagado ? 'Pagado' : 'Pendiente' }}</span>
+                  </span>
                 </div>
-                <span class="li-amount">{{ i.importe | currency:'MXN':'symbol':'1.0-0' }}</span>
-                <button type="button" class="del" (click)="confirmDeleteImp(i)" [attr.aria-label]="'Eliminar ' + i.descripcion">
+                <span class="imp-amount">{{ i.importe | currency:'MXN':'symbol':'1.0-0' }}</span>
+                <button type="button" class="del" (click)="confirmDeleteImp(i)" [attr.aria-label]="'Eliminar imprevisto ' + i.descripcion">
                   <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
                 </button>
               </div>
@@ -553,6 +557,32 @@ export class ImprevistoModalComponent {
   .cat i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 1px 3px rgba(15,58,93,.1)}
   .money{font-variant-numeric:tabular-nums}
 
+  .imp-list .imp-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto 44px;
+    grid-template-areas:"date info amount del";align-items:center;gap:var(--sp-3);
+    padding:var(--sp-3) var(--sp-4);min-height:72px;border-bottom:1px solid var(--border-subtle)}
+  .imp-row:last-child{border-bottom:none}
+  .imp-date{grid-area:date;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    width:52px;min-height:52px;border:1px solid var(--border);border-radius:12px;
+    background:var(--surface-sunken);color:var(--text-strong);font-family:'Nunito',sans-serif}
+  .imp-date b{font-size:16px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+  .imp-date small{margin-top:3px;font-size:10px;font-weight:800;color:var(--text-muted);text-transform:uppercase}
+  .imp-info{grid-area:info;display:flex;flex-direction:column;gap:6px;min-width:0}
+  .imp-title{font-size:14px;font-weight:700;color:var(--text-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .imp-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+  .imp-tag{padding:2px 7px;border:1px solid var(--border);border-radius:999px;background:#fff;
+    font:700 10px/1.4 'Nunito',sans-serif;color:var(--text-muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .imp-tag.pagada{color:var(--ok);background:var(--ok-bg);border-color:#cfe8cf}
+  .imp-tag.pendiente{color:#8a6d00;background:#fffbeb;border-color:#fde68a}
+  .imp-amount{grid-area:amount;justify-self:end;font-size:14px;font-weight:800;color:var(--text-strong);
+    white-space:nowrap;font-variant-numeric:tabular-nums}
+  .imp-list .del{grid-area:del;width:44px;height:44px}
+
+  @media (max-width:420px){
+    .imp-list .imp-row{grid-template-columns:52px minmax(0,1fr) 44px;
+      grid-template-areas:"date info del" "date amount del";row-gap:4px;padding:var(--sp-3)}
+    .imp-amount{font-size:13px}
+  }
+
   @media (prefers-reduced-motion: reduce){
     .li-edit,.del,.q-head{transition:none}
   }
@@ -594,17 +624,29 @@ export class GastosPage {
     this.budget.quincenaActual$.subscribe(() => { this.corregirTab(); this.cdr.markForCheck(); });
     // Refresca la lista cuando cambia un gasto (incluido el gastado parcial).
     this.budget.gastos$.subscribe(() => this.cdr.markForCheck());
+    this.budget.categorias$.subscribe(() => this.cdr.markForCheck());
   }
   private ordenCategoria(id: string) {
-    const i = ORDEN_CATEGORIAS.indexOf(id);
-    return i < 0 ? ORDEN_CATEGORIAS.length : i;
+    const i = this.budget.categorias.findIndex(c => c.id === id);
+    return i < 0 ? this.budget.categorias.length : i;
   }
   gastos(q: Quincena) {
     return this.budget.getGastos(q)
       .slice()
       .sort((a, b) => this.ordenCategoria(a.categoriaId) - this.ordenCategoria(b.categoriaId));
   }
-  imprevistos(q: Quincena) { return this.budget.getImprevistos(q); }
+  imprevistos(q: Quincena) {
+    return this.budget.getImprevistos(q)
+      .slice()
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+  }
+  impDia(fecha: string) { return this.impFecha(fecha).toLocaleDateString('es-MX', { day: '2-digit' }); }
+  impMes(fecha: string) { return this.impFecha(fecha).toLocaleDateString('es-MX', { month: 'short' }).replace('.', ''); }
+  impFechaLarga(fecha: string) { return this.impFecha(fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  private impFecha(fecha: string) {
+    const [anio, mes, dia] = fecha.split('-').map(Number);
+    return anio && mes && dia ? new Date(anio, mes - 1, dia) : new Date();
+  }
   previstos(q: Quincena) { return this.budget.resumenQuincena(q).previstos; }
   reales(q: Quincena) { return this.budget.resumenQuincena(q).reales; }
   faltante(q: Quincena) { return this.budget.resumenQuincena(q).pendiente; }
@@ -626,8 +668,8 @@ export class GastosPage {
   /** Cuanto representa un monto dentro del total de la quincena. */
   share(monto: number, q: Quincena) { const p = this.previstos(q); return p ? Math.round((monto / p) * 100) : 0; }
   realesCat(q: Quincena, catId: string) { return this.budget.getGastos(q).filter(g => g.categoriaId === catId).reduce((s, g) => s + (Number(g.importeReal) || 0), 0); }
-  catName(id: string) { return this.budget.categorias.find(c => c.id === id)?.nombre || id; }
-  catColor(id: string) { return this.budget.categorias.find(c => c.id === id)?.color || '#ddd'; }
+  catName(id: string) { return this.budget.nombreCategoria(id); }
+  catColor(id: string) { return this.budget.colorCategoria(id); }
   estadoGasto(g: Gasto) { return this.budget.estadoGasto(g); }
   removeGasto(id: string) { this.budget.removeGasto(id); }
   detalleGastoId: string | null = null;
@@ -698,7 +740,8 @@ export class GastosPage {
   fuenteLabel(id: string) { return this.budget.nombreFuente(id); }
   fmtMonto(n: number) { return n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }); }
   async openAddGastoModal(q: Quincena) {
-    const modal = await this.modalCtrl.create({ component: GastoModalComponent, cssClass: 'dialog-modal' });
+    const categorias = this.budget.getCategorias();
+    const modal = await this.modalCtrl.create({ component: GastoModalComponent, cssClass: 'dialog-modal', componentProps: { categorias, categoriaId: categorias[0]?.id ?? '' } });
     await modal.present();
     const { data } = await modal.onWillDismiss();
     if (data) {
@@ -714,6 +757,7 @@ export class GastosPage {
       cssClass: 'dialog-modal',
       componentProps: {
         isEdit: true,
+        categorias: this.budget.getCategorias(),
         categoriaId: g.categoriaId,
         descripcion: g.descripcion,
         previsto: g.previsto,
