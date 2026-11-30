@@ -95,8 +95,8 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
       <!-- ============ PASO 3: con que gastos arrancar ============ -->
       @if (paso === 2) {
         <div class="cabeza">
-          <h1 class="titulo">¿Qué gastos cargamos?</h1>
-          <p class="sub">Elegí con qué lista querés arrancar.</p>
+          <h1 class="titulo">¿Qué gastos previstos cargamos?</h1>
+          <p class="sub">Elegí con qué gastos previstos querés arrancar.</p>
         </div>
         <div class="opciones" role="radiogroup" aria-label="Gastos al restablecer">
           @for (m of modosGastos; track m.id) {
@@ -115,7 +115,7 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
         @if (modoGastos === 'seleccion') {
           <div class="card cats">
             <b>Categorías a cargar</b>
-            <p class="sub">Elegí solo las que aplican. Se cargan los gastos default de cada una.</p>
+            <p class="sub">Elegí solo las que aplican. Se cargan los gastos previstos de cada una.</p>
             <div class="cat-grid">
               @for (c of categoriasDefault; track c.id) {
                 <button type="button" class="cat-chip" [class.on]="categoriaSeleccionada(c.id)"
@@ -128,6 +128,7 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
             </div>
             @if (error) { <p class="err" role="alert">{{ error }}</p> }
             <p class="cat-resumen">{{ resumenSeleccion }}</p>
+            <p class="cat-aviso">{{ avisoSeleccion }}</p>
           </div>
         }
       }
@@ -240,6 +241,7 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
   .cat-dot{width:10px;height:10px;flex:none;border-radius:50%}
   .cat-chip small{color:var(--text-muted);font-variant-numeric:tabular-nums}
   .cat-resumen{margin:0;font-size:12px;color:var(--text-muted)}
+  .cat-aviso{margin:0;font-size:12px;color:var(--text-body);line-height:1.4}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
     box-shadow:var(--shadow);padding:var(--sp-4)}
@@ -314,7 +316,7 @@ export class ResetWizardComponent {
   get resumenSeleccion(): string {
     const list = this.budget.gastosDefaultPara(this.config()).filter(g => this.categoriasSeleccionadas.includes(g.categoriaId));
     const total = list.reduce((s, g) => s + Number(g.previsto || 0), 0);
-    return `${list.length} gastos seleccionados · ${this.fmtMonto(total)}`;
+    return `${list.length} gastos previstos seleccionados · ${this.fmtMonto(total)}`;
   }
 
   constructor() {
@@ -331,22 +333,23 @@ export class ResetWizardComponent {
   get etiquetaPago(): string { return this.tiposPago.find(t => t.id === this.tipoPago)?.etiqueta ?? ''; }
   get etiquetaModoGastos(): string { return this.modosGastos.find(m => m.id === this.modoGastos)?.etiqueta ?? ''; }
   get resumenGastos(): string {
-    if (this.modoGastos === 'vacio') return '0 gastos';
-    if (this.modoGastos === 'actuales') return `${this.budget.getGastos().length} gastos actuales limpios`;
+    if (this.modoGastos === 'vacio') return 'Sin gastos previstos';
+    if (this.modoGastos === 'actuales') return `${this.budget.getGastos().length} gastos previstos actuales limpios`;
     if (this.modoGastos === 'seleccion') {
       const list = this.budget.gastosDefaultPara(this.config()).filter(g => this.categoriasSeleccionadas.includes(g.categoriaId));
       const total = list.reduce((s, g) => s + Number(g.previsto || 0), 0);
-      return `${list.length} gastos · ${this.fmtMonto(total)}`;
+      return `${list.length} gastos previstos · ${this.fmtMonto(total)}`;
     }
     const resumen = this.budget.resumenPorConfig(this.config());
-    return `${resumen.gastos} gastos · ${this.fmtMonto(resumen.previstos)}`;
+    return `${resumen.gastos} gastos previstos · ${this.fmtMonto(resumen.previstos)}`;
   }
   get avisoGastos(): string {
     if (this.modoGastos === 'actuales') return 'Se conservan tus gastos limpios (sin pagos ni abonos) y tus categorías; presupuesto, cuentas y movimientos vuelven a ser de ejemplo.';
-    if (this.modoGastos === 'vacio') return 'La lista de gastos queda vacía; presupuesto, cuentas y movimientos vuelven a ser de ejemplo.';
-    if (this.modoGastos === 'seleccion') return 'Se cargan solo los gastos default de las categorías que seleccionaste; el resto vuelve a ser de ejemplo.';
+    if (this.modoGastos === 'vacio') return 'La lista de gastos previstos queda vacía; presupuesto, cuentas y movimientos vuelven a ser de ejemplo.';
+    if (this.modoGastos === 'seleccion') return 'Se cargan solo los gastos previstos de las categorías que seleccionaste; el resto vuelve a ser de ejemplo.';
     return 'Gastos, presupuesto, cuentas y movimientos vuelven a ser los de ejemplo.';
   }
+  get avisoSeleccion(): string { return 'Los gastos que seleccionás son gastos previstos: te sirven para ver cuánto dinero queda con lo previsto y, así, liquidar o abonar y/o agregar nuevos gastos previstos o imprevistos.'; }
 
   private fmtMonto(n: number): string { return `$${n.toLocaleString('es-MX')}`; }
   private config(): ConfigApp {

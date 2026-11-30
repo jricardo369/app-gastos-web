@@ -48,11 +48,12 @@ export const RANGOS: { id: RangoIngreso; etiqueta: string; detalle: string }[] =
 ];
 
 export const MODOS_GASTOS_RESET: { id: ModoGastosReset; etiqueta: string; detalle: string; icono: string }[] = [
-  { id: 'default', etiqueta: 'Gastos default', detalle: 'Todos los que corresponden a tu ingreso y tipo de pago', icono: 'list-outline' },
-  { id: 'seleccion', etiqueta: 'Seleccionar gastos default', detalle: 'Elegí solo las categorías que aplican', icono: 'checkbox-outline' },
-  { id: 'vacio', etiqueta: 'Sin gastos', detalle: 'Empezá con la lista vacía', icono: 'square-outline' },
-  { id: 'actuales', etiqueta: 'Mis gastos actuales', detalle: 'Conservá los que cargaste, sin pagos ni abonos', icono: 'save-outline' },
+  { id: 'default', etiqueta: 'Gastos previstos default', detalle: 'Todos los gastos previstos que corresponden a tu ingreso y tipo de pago', icono: 'list-outline' },
+  { id: 'seleccion', etiqueta: 'Seleccionar gastos previstos default', detalle: 'Elegí solo las categorías que aplican; se cargan sus gastos previstos', icono: 'checkbox-outline' },
+  { id: 'vacio', etiqueta: 'Sin gastos previstos', detalle: 'Empezá con la lista vacía de gastos previstos', icono: 'square-outline' },
+  { id: 'actuales', etiqueta: 'Mis gastos previstos actuales', detalle: 'Conservá los gastos previstos que ya tienes, sin pagos ni abonos', icono: 'save-outline' },
 ];
+
 
 export const TIPOS_PAGO: { id: TipoPago; etiqueta: string; detalle: string }[] = [
   { id: 'quincenas', etiqueta: 'Dos quincenas', detalle: 'El mes se parte en Q1 y Q2' },

@@ -45,7 +45,7 @@ describe('ResetWizardComponent', () => {
 
     await tocarBoton();
     expect(comp.paso).toBe(2);
-    expect(texto()).toContain('¿Qué gastos cargamos?');
+    expect(texto()).toContain('¿Qué gastos previstos cargamos?');
     expect(await barra()).toContain('Continuar');
 
     await tocarBoton();
@@ -75,7 +75,7 @@ describe('ResetWizardComponent', () => {
     comp.modoGastos = 'vacio';
     await tocarBoton();          // gastos -> resumen
     expect(texto()).toContain('Todo listo');
-    expect(texto()).toContain('Sin gastos');
+    expect(texto()).toContain('Sin gastos previstos');
 
     await tocarBoton();          // Restablecer con estos datos
 

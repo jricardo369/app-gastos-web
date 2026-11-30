@@ -134,7 +134,7 @@ import { Categoria, RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp, ResetWizardResult
 
       <div class="card danger">
         <span class="lbl">Restablecer datos</span>
-        <p class="danger-txt">Te pregunta cuánto entra al mes (o lo escribís), cómo te pagan y con qué gastos arrancar: de ejemplo, vacíos o los que ya usás. No se puede deshacer.</p>
+        <p class="danger-txt">Te pregunta cuánto entra al mes (o lo escribís), cómo te pagan y con qué gastos previstos arrancar: previstos, vacíos, seleccionados o los que ya usás. No se puede deshacer.</p>
         <ion-button expand="block" color="danger" fill="outline" (click)="abrirWizard()">
           <ion-icon slot="start" name="refresh-outline"></ion-icon> Restablecer datos
         </ion-button>
