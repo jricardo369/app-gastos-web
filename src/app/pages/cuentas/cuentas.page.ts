@@ -1,8 +1,8 @@
 import { Component, inject, Input, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonInput, IonButtons, IonIcon, IonSelect, IonSelectOption, IonText, ModalController, AlertController, ToastController } from '@ionic/angular';
+import { IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonInput, IonButtons, IonIcon, IonText, ModalController, AlertController, ToastController } from '@ionic/angular';
 import { CurrencyPipe } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { BudgetService } from '../../core/services/budget.service';
 import { addIcons } from 'ionicons';
 import { checkmarkCircle, cashOutline, addOutline, chevronDownOutline, chevronUpOutline, chevronForwardOutline, walletOutline, cardOutline, alertCircleOutline } from 'ionicons/icons';
@@ -94,17 +94,11 @@ export class DeudorSimpleModalComponent {
 @Component({
   selector: 'app-cuentas',
   standalone: true,
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonButtons, IonIcon, IonSelect, IonSelectOption, CurrencyPipe],
+  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon, CurrencyPipe],
   template: `
   <ion-header class="hdr">
     <ion-toolbar>
-      <ion-title>Cuentas</ion-title>
-      <ion-buttons slot="end">
-        <ion-select aria-label="Tipo de cuenta" interface="popover" [value]="vista" (ionChange)="onVistaChange($event)">
-          <ion-select-option value="deudas">Deudas</ion-select-option>
-          <ion-select-option value="deudores">Me deben</ion-select-option>
-        </ion-select>
-      </ion-buttons>
+      <ion-title>{{ vista === 'deudores' ? 'Me deben' : 'Deudas' }}</ion-title>
     </ion-toolbar>
   </ion-header>
   <ion-content class="bg">
@@ -191,13 +185,22 @@ export class DeudorSimpleModalComponent {
         <div class="card">
           <header class="head">
             <div class="panel-title">
-              <span class="lbl">Pagos de tarjeta</span>
+              <span class="title-row">
+                <span class="lbl">Pagos recurrentes</span>
+                <button type="button" class="info-btn" (click)="infoPagos = !infoPagos"
+                        [attr.aria-expanded]="infoPagos" aria-label="Qué son los pagos recurrentes">
+                  <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+                </button>
+              </span>
               <span class="count">{{ pagosActivos.length }} activos</span>
             </div>
             <ion-button size="small" class="btn-add" (click)="openAddTCModal()">
               <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Agregar
             </ion-button>
           </header>
+          @if (infoPagos) {
+            <p class="info-txt">Pagos que se repiten todos los meses. Te ayudan a saber cuánto debés pagar mensualmente y por qué conceptos.</p>
+          }
           <div class="totals">
             <div class="tot"><span class="lbl">Mensual</span><b class="money out">{{deudaMensual | currency:'MXN':'symbol':'1.0-0'}}</b></div>
             <div class="tot"><span class="lbl">Total</span><b class="money">{{deudaGeneral | currency:'MXN':'symbol':'1.0-0'}}</b></div>
@@ -334,8 +337,6 @@ export class DeudorSimpleModalComponent {
   </ion-content>
   `,
   styles: [`
-  .hdr ion-select{--color:#fff;--placeholder-color:rgba(255,255,255,.85);--highlight-color-focused:#fff;max-width:132px;font-size:13px;font-weight:700}
-  .hdr ion-select::part(icon){color:#fff;opacity:1}
   .bg{--background:var(--app-bg)}
   .container{padding:var(--sp-3);max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:var(--sp-3)}
   .card{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden}
@@ -359,8 +360,16 @@ export class DeudorSimpleModalComponent {
 
   .head{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);
     padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--border-subtle);flex-wrap:wrap}
-  .panel-title{display:flex;flex-direction:column;gap:1px;min-width:0}
-  .count{font-family:'Nunito', sans-serif;font-size:11px;font-weight:700;color:var(--text-faint)}
+.panel-title{display:flex;flex-direction:column;gap:1px;min-width:0}
+.title-row{display:flex;align-items:center;gap:5px;min-width:0}
+.info-btn{display:flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;
+  border:0;background:transparent;color:var(--text-faint);cursor:pointer;border-radius:50%}
+.info-btn ion-icon{font-size:15px}
+.info-btn:hover{color:var(--c-primary);background:var(--surface-input)}
+.info-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.info-txt{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--surface-sunken,#eef3fa);
+  font-size:12px;line-height:1.45;color:var(--text-muted)}
+.count{font-family:'Nunito', sans-serif;font-size:11px;font-weight:700;color:var(--text-faint)}
   .head ion-button{margin:0;min-height:34px}
 
   .list{display:flex;flex-direction:column}
@@ -429,7 +438,6 @@ export class CuentasPage {
   private toastCtrl = inject(ToastController);
   private cdr = inject(ChangeDetectorRef);
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
 
   vista: VistaCuentas = 'deudas';
   deudas = this.budget.getDeudas();
@@ -440,6 +448,7 @@ export class CuentasPage {
   deudaMarinaMensual = 0;
   pagadoTC = 0;
   historialVisible = false;
+  infoPagos = false;
   pagosPagados: any[] = [];
   pagosActivos: any[] = [];
   historialMarinaVisible = false;
@@ -455,8 +464,7 @@ export class CuentasPage {
 
   constructor() {
     addIcons({ checkmarkCircle, cashOutline, addOutline, chevronDownOutline, chevronUpOutline, chevronForwardOutline, walletOutline, cardOutline, alertCircleOutline });
-    this.vista = this.leerVista(this.route.snapshot.queryParamMap.get('tab'));
-    this.route.queryParamMap.subscribe(params => this.setVista(this.leerVista(params.get('tab')), false));
+    this.vista = this.leerVista(this.route.snapshot.routeConfig?.path);
     this.refresh();
     this.budget.deudas$.subscribe(() => { this.refresh(); this.cdr.markForCheck(); });
     this.budget.pagosTC$.subscribe(() => { this.refresh(); this.cdr.markForCheck(); });
@@ -464,24 +472,13 @@ export class CuentasPage {
   }
 
   ionViewWillEnter() {
-    this.vista = this.leerVista(this.route.snapshot.queryParamMap.get('tab'));
+    this.vista = this.leerVista(this.route.snapshot.routeConfig?.path);
     this.refresh();
     this.cdr.markForCheck();
   }
 
-  private leerVista(tab: string | null): VistaCuentas {
-    return tab === 'deudores' ? 'deudores' : 'deudas';
-  }
-
-  onVistaChange(event: any) {
-    this.setVista(this.leerVista(event?.detail?.value));
-  }
-
-  private setVista(vista: VistaCuentas, sincronizarUrl = true) {
-    this.vista = vista;
-    if (sincronizarUrl) {
-      void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: vista }, replaceUrl: true });
-    }
+  private leerVista(path: string | null | undefined): VistaCuentas {
+    return path === 'deudores' ? 'deudores' : 'deudas';
   }
 
   fechaCorta(iso: string): string {
@@ -532,6 +529,7 @@ export class CuentasPage {
         { text: 'Terminar', handler: async () => {
             this.budget.updatePagoTC(p.id, { pagado: true, mensualidadPagada: p.mensualidad });
             this.refresh();
+            this.cdr.detectChanges();
             this.historialVisible = true;
             const toast = await this.toastCtrl.create({ message: 'Se agregó correctamente a historial de pagos', duration: 2000, color: 'success', position: 'bottom' });
             await toast.present();
@@ -549,6 +547,7 @@ export class CuentasPage {
     if (data && data.desc) {
       this.budget.addPagoTC({ fechaCompra: data.fecha || new Date().toISOString().slice(0,10), desc: data.desc, monto: data.monto, mensualidad: data.mensualidad, mensualidadPagada: 0, montoTotal: data.monto * data.mensualidad, pagado: false });
       this.refresh();
+      this.cdr.detectChanges();
     }
   }
 
@@ -556,10 +555,11 @@ export class CuentasPage {
     const modal = await this.modalCtrl.create({ component: TcModalComponent, componentProps: { fecha: p.fechaCompra, desc: p.desc, monto: p.monto, mensualidad: p.mensualidad, pagadas: p.mensualidadPagada, isEdit: true, titulo: 'Editar pago de tarjeta' }, cssClass: 'dialog-modal' });
     await modal.present();
     const { data } = await modal.onWillDismiss();
-    if (data?.remove) { this.budget.removePagoTC(p.id); this.refresh(); return; }
+    if (data?.remove) { this.budget.removePagoTC(p.id); this.refresh(); this.cdr.detectChanges(); return; }
     if (data && data.desc) {
       this.budget.updatePagoTC(p.id, { fechaCompra: data.fecha, desc: data.desc, monto: data.monto, mensualidad: data.mensualidad, mensualidadPagada: data.pagadas, montoTotal: data.monto * data.mensualidad });
       this.refresh();
+      this.cdr.detectChanges();
     }
   }
 
@@ -570,6 +570,7 @@ export class CuentasPage {
     if (data && data.desc) {
       this.budget.addDeuda({ nombre: data.desc, fechaInicio: data.fecha || new Date().toISOString().slice(0,10), fechaFin: '', pagado: 0, saldo: data.monto * data.mensualidad, mensualidad: data.monto, desc: data.desc, pagos: data.mensualidad, pagados: 0, estatus: 'Pendiente', tipo: data.tipo || '' });
       this.refresh();
+      this.cdr.detectChanges();
     }
   }
 
@@ -577,10 +578,11 @@ export class CuentasPage {
     const modal = await this.modalCtrl.create({ component: TcModalComponent, componentProps: { fecha: d.fechaInicio, desc: d.nombre, monto: d.mensualidad, mensualidad: d.pagos||1, pagadas: d.pagados||0, tipo: d.tipo||'', showTipo: true, isEdit: true, titulo: 'Editar deuda' }, cssClass: 'dialog-modal' });
     await modal.present();
     const { data } = await modal.onWillDismiss();
-    if (data?.remove) { this.budget.removeDeuda(d.id); this.refresh(); return; }
+    if (data?.remove) { this.budget.removeDeuda(d.id); this.refresh(); this.cdr.detectChanges(); return; }
     if (data && data.desc) {
       this.budget.updateDeuda(d.id, { nombre: data.desc, fechaInicio: data.fecha, mensualidad: data.monto, pagos: data.mensualidad, pagados: data.pagadas, saldo: data.monto * data.mensualidad, desc: data.desc, tipo: data.tipo });
       this.refresh();
+      this.cdr.detectChanges();
     }
   }
 
@@ -594,6 +596,7 @@ export class CuentasPage {
         { text: 'Terminar', handler: async () => {
             this.budget.updateDeuda(d.id, { pagados: d.pagos });
             this.refresh();
+            this.cdr.detectChanges();
             this.historialMarinaVisible = true;
             const toast = await this.toastCtrl.create({ message: 'Se agregó correctamente a historial de pagos', duration: 2000, color: 'success', position: 'bottom' });
             await toast.present();
@@ -611,6 +614,7 @@ export class CuentasPage {
     if(data && data.desc){
       this.budget.addDeudorLista({ nombre: data.desc, fechaInicio: data.fecha || new Date().toISOString().slice(0,10), fechaFin: data.fechaVenc || '', pagado: 0, saldo: data.monto, mensualidad: data.monto, desc: data.desc, pagos: 1, pagados: 0, estatus: 'Pendiente', tipo: '' });
       this.refresh();
+      this.cdr.detectChanges();
     }
   }
 
@@ -618,10 +622,11 @@ export class CuentasPage {
     const modal = await this.modalCtrl.create({ component: DeudorSimpleModalComponent, componentProps: { fecha: d.fechaInicio, fechaVenc: d.fechaFin, desc: d.nombre, monto: d.saldo, isEdit: true }, cssClass: 'dialog-modal' });
     await modal.present();
     const { data } = await modal.onWillDismiss();
-    if(data?.remove){ this.budget.removeDeudorLista(d.id); this.refresh(); return; }
+    if(data?.remove){ this.budget.removeDeudorLista(d.id); this.refresh(); this.cdr.detectChanges(); return; }
     if(data && data.desc){
       this.budget.updateDeudorLista(d.id, { nombre: data.desc, fechaInicio: data.fecha, fechaFin: data.fechaVenc || '', mensualidad: data.monto, saldo: data.monto, desc: data.desc });
       this.refresh();
+      this.cdr.detectChanges();
     }
   }
 
@@ -635,6 +640,7 @@ export class CuentasPage {
         { text: 'Terminar', handler: async () => {
             this.budget.updateDeudorLista(d.id, { pagados: 1, pagos: 1 });
             this.refresh();
+            this.cdr.detectChanges();
             this.historialVisible = true;
             const toast = await this.toastCtrl.create({ message: 'Se agregó correctamente a historial de pagos', duration: 2000, color: 'success', position: 'bottom' });
             await toast.present();

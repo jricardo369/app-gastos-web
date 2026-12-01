@@ -105,6 +105,7 @@ import { Categoria, RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp, ResetWizardResult
         </div>
         <div class="row"><span>Rango de ingreso</span><b>{{ etiquetaRango }}</b></div>
         <div class="row"><span>Tipo de pago</span><b>{{ etiquetaPago }}</b></div>
+        <div class="row"><span>Gastos</span><b>{{ etiquetaTipoGastos }}</b></div>
         <div class="row"><span>Plan de ejemplo</span><b>{{ etiquetaMembresia }}</b></div>
         <p class="config-hint">Para cambiarlo, restablecé los datos: te va a preguntar de nuevo.</p>
       </div>
@@ -134,7 +135,7 @@ import { Categoria, RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp, ResetWizardResult
 
       <div class="card danger">
         <span class="lbl">Restablecer datos</span>
-        <p class="danger-txt">Te pregunta cuánto entra al mes (o lo escribís), cómo te pagan y con qué gastos previstos arrancar: previstos, vacíos, seleccionados o los que ya usás. No se puede deshacer.</p>
+        <p class="danger-txt">Te pregunta cuánto entra al mes (o lo escribís), cómo te pagan y si querés gastos previstos o solo gastos directos. No se puede deshacer.</p>
         <ion-button expand="block" color="danger" fill="outline" (click)="abrirWizard()">
           <ion-icon slot="start" name="refresh-outline"></ion-icon> Restablecer datos
         </ion-button>
@@ -323,6 +324,7 @@ export class PerfilPage {
       : RANGOS.find(r => r.id === this.config.rango)?.etiqueta ?? '';
   }
   get etiquetaPago(): string { return TIPOS_PAGO.find(t => t.id === this.config.tipoPago)?.etiqueta ?? ''; }
+  get etiquetaTipoGastos(): string { return this.config.tipoGastos === 'directos' ? 'Solo gastos directos' : 'Con gastos previstos'; }
   get etiquetaMembresia(): string { return MEMBRESIAS.find(m => m.id === this.config.membresia)?.etiqueta ?? ''; }
 
   irCategorias() { this.router.navigateByUrl('/tabs/categorias'); }

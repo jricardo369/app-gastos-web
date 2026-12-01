@@ -30,8 +30,14 @@ export const routes: Routes = [
         path: 'cuentas',
         loadComponent: () => import('../pages/cuentas/cuentas.page').then(m => m.CuentasPage),
       },
-      { path: 'deudas', redirectTo: '/tabs/cuentas?tab=deudas', pathMatch: 'full' },
-      { path: 'deudores', redirectTo: '/tabs/cuentas?tab=deudores', pathMatch: 'full' },
+      {
+        path: 'deudas',
+        loadComponent: () => import('../pages/cuentas/cuentas.page').then(m => m.CuentasPage),
+      },
+      {
+        path: 'deudores',
+        loadComponent: () => import('../pages/cuentas/cuentas.page').then(m => m.CuentasPage),
+      },
       {
         path: 'movimientos',
         loadComponent: () => import('../pages/movimientos/movimientos.page').then(m => m.MovimientosPage),

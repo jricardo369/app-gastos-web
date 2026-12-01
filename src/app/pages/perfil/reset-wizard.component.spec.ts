@@ -45,11 +45,16 @@ describe('ResetWizardComponent', () => {
 
     await tocarBoton();
     expect(comp.paso).toBe(2);
-    expect(texto()).toContain('¿Qué gastos previstos cargamos?');
+    expect(texto()).toContain('¿Cómo manejás tus gastos?');
     expect(await barra()).toContain('Continuar');
 
     await tocarBoton();
     expect(comp.paso).toBe(3);
+    expect(texto()).toContain('¿Qué gastos previstos cargamos?');
+    expect(await barra()).toContain('Continuar');
+
+    await tocarBoton();
+    expect(comp.paso).toBe(4);
     expect(texto()).toContain('Todo listo');
     expect(await barra()).toContain('Restablecer con estos datos');
   });
@@ -69,11 +74,12 @@ describe('ResetWizardComponent', () => {
   it('confirma con rol confirm y devuelve la config y el modo elegidos', async () => {
     await barra();
     await tocarBoton();          // rango -> tipo de pago
-    await tocarBoton();          // tipo de pago -> gastos
+    await tocarBoton();          // tipo de pago -> tipo de gastos
     comp.rango = '15-20';
     comp.tipoPago = 'mensual';
     comp.modoGastos = 'vacio';
-    await tocarBoton();          // gastos -> resumen
+    await tocarBoton();          // tipo de gastos -> gastos previstos
+    await tocarBoton();          // gastos previstos -> resumen
     expect(texto()).toContain('Todo listo');
     expect(texto()).toContain('Sin gastos previstos');
 
@@ -81,7 +87,30 @@ describe('ResetWizardComponent', () => {
 
     expect(dismiss).toHaveBeenCalledWith(
       {
-        config: { rango: '15-20', tipoPago: 'mensual', membresia: comp.membresia },
+        config: { rango: '15-20', tipoPago: 'mensual', membresia: comp.membresia, tipoGastos: 'previstos' },
+        modoGastos: 'vacio',
+      },
+      'confirm'
+    );
+  });
+
+  it('en modo solo directos salta el paso de gastos previstos', async () => {
+    await barra();
+    await tocarBoton();          // rango -> tipo de pago
+    await tocarBoton();          // tipo de pago -> tipo de gastos
+    comp.elegirTipoGastos('directos');
+    await fixture.whenStable();
+
+    await tocarBoton();          // tipo de gastos -> resumen (sin pasar por previstos)
+    expect(texto()).toContain('Todo listo');
+    expect(texto()).not.toContain('¿Qué gastos previstos cargamos?');
+    expect(texto()).toContain('Solo gastos directos');
+
+    await tocarBoton();          // Restablecer con estos datos
+
+    expect(dismiss).toHaveBeenCalledWith(
+      {
+        config: { rango: comp.rango, tipoPago: comp.tipoPago, membresia: comp.membresia, tipoGastos: 'directos' },
         modoGastos: 'vacio',
       },
       'confirm'

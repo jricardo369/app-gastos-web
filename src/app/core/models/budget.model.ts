@@ -22,6 +22,8 @@ export type RangoPredefinido = Exclude<RangoIngreso, 'personalizado'>;
 export type ModoGastosReset = 'default' | 'seleccion' | 'vacio' | 'actuales';
 /** Como se cobra: en dos quincenas (Q1/Q2) o un solo pago mensual (MEN). */
 export type TipoPago = 'quincenas' | 'mensual';
+/** Como se manejan los gastos: con previstos (planeados) o solo directos (reales). */
+export type TipoGastos = 'previstos' | 'directos';
 /** Tipo de membresia de la app. */
 export type TipoMembresia = 'mensual' | 'anual';
 
@@ -30,6 +32,7 @@ export interface ConfigApp {
   rango: RangoIngreso;
   tipoPago: TipoPago;
   membresia: TipoMembresia;
+  tipoGastos: TipoGastos;
   montoPersonalizado?: number;
 }
 

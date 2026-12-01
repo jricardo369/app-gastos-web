@@ -58,7 +58,7 @@ const APP_VERSION = pkg['version'];
             {{ etiquetaPeriodoPrevisto }}
           </span>
           <b class="res-monto">{{ sobranteGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
-          <span class="count">ingreso total − previstos − variables</span>
+          <span class="count">{{ enModoDirectos ? 'ingreso total − directos' : 'ingreso total − previstos − directos' }}</span>
         </div>
 
         <!-- Medidor: cuanto de lo recibido ya se gasto. La marca dice donde
@@ -80,7 +80,7 @@ const APP_VERSION = pkg['version'];
         <div class="res-stats">
           <div class="stat stat-ingreso">
             <div class="stat-head">
-              <span class="lbl">Ingreso</span>
+              <span class="lbl">Ingreso total</span>
               <button type="button" class="stat-link" (click)="go('/tabs/ingresos')" aria-label="Ver ingresos">
                 Ver ingresos
                 <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
@@ -88,18 +88,22 @@ const APP_VERSION = pkg['version'];
             </div>
             <b class="money">{{ ingresoTotalGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
           </div>
+          @if (!enModoDirectos) {
+            <div class="stat">
+              <span class="lbl">Gastos previstos totales</span>
+              <b class="money">{{ previstoGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
+            </div>
+          }
           <div class="stat">
-            <span class="lbl">Gastos previstos</span>
-            <b class="money">{{ previstoGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
-          </div>
-          <div class="stat">
-            <span class="lbl">Gastos variables</span>
+            <span class="lbl">Gastos directos totales</span>
             <b class="money">{{ imprevistosGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
           </div>
-          <div class="stat">
-            <span class="lbl">Gastos reales</span>
-            <b class="money">{{ gastoRealGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
-          </div>
+          @if (!enModoDirectos) {
+            <div class="stat">
+              <span class="lbl">Gastos reales totales</span>
+              <b class="money">{{ gastoRealGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
+            </div>
+          }
         </div>
       </div>
 
@@ -117,15 +121,25 @@ const APP_VERSION = pkg['version'];
           </button>
           @if(!isCollapsed(q)){
           <div class="q-body">
-            <div class="row"><span>Gastos previstos</span><b>{{ previstos(q) | currency:'MXN':'symbol':'1.0-0' }}</b></div>
-            <div class="row"><span>Gastado real</span><b>{{ reales(q) | currency:'MXN':'symbol':'1.0-0' }}</b></div>
-            <div class="progress" role="progressbar" [attr.aria-valuenow]="pct(q)" aria-valuemin="0" aria-valuemax="100"
-                 [attr.aria-label]="'Avance del previsto de la ' + etiquetaQuincena(q)">
-              <div [style.width.%]="pct(q)"></div>
+            <div class="q-stats">
+              @if (enModoDirectos) {
+                <div class="stat"><span class="lbl">Gastos directos</span><b class="money">{{ imprevistos(q) | currency:'MXN':'symbol':'1.0-0' }}</b></div>
+              } @else {
+                <div class="stat"><span class="lbl">Gastos previstos</span><b class="money">{{ previstos(q) | currency:'MXN':'symbol':'1.0-0' }}</b></div>
+              }
+              @if (!enModoDirectos) {
+                <div class="stat"><span class="lbl">Gastado real</span><b class="money">{{ reales(q) | currency:'MXN':'symbol':'1.0-0' }}</b></div>
+              }
             </div>
-            <span class="usage-rest">{{ pct(q) }}% del previsto</span>
+            @if (!enModoDirectos) {
+              <div class="progress" role="progressbar" [attr.aria-valuenow]="pct(q)" aria-valuemin="0" aria-valuemax="100"
+                   [attr.aria-label]="'Avance del previsto de la ' + etiquetaQuincena(q)">
+                <div [style.width.%]="pct(q)"></div>
+              </div>
+              <span class="usage-rest">{{ pct(q) }}% del previsto</span>
+            }
 
-            @if (pendiente(q) > 0) {
+            @if (!enModoDirectos && pendiente(q) > 0) {
               <div class="row"><span>Falta por gastar</span><b>{{ pendiente(q) | currency:'MXN':'symbol':'1.0-0' }}</b></div>
             }
 
@@ -148,7 +162,7 @@ const APP_VERSION = pkg['version'];
               <span class="flag-detalle">
                 Saldo total {{ saldoTotal(q) | currency:'MXN':'symbol':'1.0-0' }}
                 = ingreso {{ getIngresoTotal(q) | currency:'MXN':'symbol':'1.0-0' }} − gastos reales {{ gastosReales(q) | currency:'MXN':'symbol':'1.0-0' }}
-                − imprevistos {{ imprevistos(q) | currency:'MXN':'symbol':'1.0-0' }}
+                − directos {{ imprevistos(q) | currency:'MXN':'symbol':'1.0-0' }}
               </span>
             </div>
 
@@ -180,7 +194,7 @@ const APP_VERSION = pkg['version'];
             fuera del ciclo, asi que no compite con el aviso de cada quincena. -->
       <span class="section-title">Cuentas pendientes</span>
       <div class="grid2">
-        <button type="button" class="card sum sum-deuda" (click)="go('/tabs/cuentas?tab=deudas')">
+        <button type="button" class="card sum sum-deuda" (click)="go('/tabs/deudas')">
           <div class="panel-title">
             <span class="lbl">Cuentas por pagar</span>
             <span class="count">{{ pagosPendientesCount }} pagos de tarjeta</span>
@@ -188,7 +202,7 @@ const APP_VERSION = pkg['version'];
           <b class="money">{{ (pagosPendientesMonto + deudaMarinaMensual) | currency:'MXN':'symbol':'1.0-0' }}</b>
           <ion-icon class="sum-chev" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
         </button>
-        <button type="button" class="card sum sum-deudor" (click)="go('/tabs/cuentas?tab=deudores')">
+        <button type="button" class="card sum sum-deudor" (click)="go('/tabs/deudores')">
           <div class="panel-title">
             <span class="lbl">Me deben</span>
             <span class="count">{{ deudoresLista.length }} personas</span>
@@ -199,6 +213,7 @@ const APP_VERSION = pkg['version'];
       </div>
 
       <!-- 7. Gastos por categoria -->
+      @if (!enModoDirectos) {
       <div class="card q-card gastos-card" [class.collapsed]="gastosCollapsed">
         <button class="q-head" (click)="gastosCollapsed=!gastosCollapsed" [attr.aria-expanded]="!gastosCollapsed">
           <span class="head-left">
@@ -255,6 +270,7 @@ const APP_VERSION = pkg['version'];
           </div>
         }
       </div>
+      }
 
     </div>
   </ion-content>
@@ -374,6 +390,13 @@ const APP_VERSION = pkg['version'];
     .head-right{font-size:16px;font-weight:900;color:var(--c-text)}
     .q-body{padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}
     .q-body .row{padding:2px 0;font-size:13px;line-height:1.4}
+    /* Previsto / real con el mismo formato que el stat "Gastos previstos" del resumen */
+    .q-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px}
+    .q-stats .stat{display:flex;flex-direction:column;gap:1px;min-width:0;padding:2px 0 6px;border-bottom:1px solid #eef3f9}
+    .q-stats .lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#5f7392;white-space:nowrap}
+    .q-stats .money{font-size:14px;font-weight:900;color:var(--c-text);white-space:nowrap}
+    .q-stats .stat:first-child .money{color:var(--c-primary-dark)}
+    .q-stats .stat:last-child .money{color:var(--c-green-dark)}
     .q-body .progress{height:6px}
     .sep{border:none;border-top:1px solid #eef3f9;margin:8px 0}
 
@@ -460,6 +483,7 @@ export class DashboardPage {
   gastosCollapsed = true;
   /** En modo mensual no hay quincenas: los periodos son el mes completo. */
   get esMensual(): boolean { return this.budget.getConfig().tipoPago === 'mensual'; }
+  get enModoDirectos(): boolean { return this.budget.getConfig().tipoGastos === 'directos'; }
   get filteredQs(): string[] {
     if (this.quincenaActual !== 'TODO') return [this.quincenaActual];
     return this.budget.periodos();

@@ -110,14 +110,14 @@ export class GastoModalComponent {
   standalone: true,
   imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonInput, IonButton, IonButtons, IonText, FormsModule],
   template: `
-  <ion-header><ion-toolbar><ion-title>Nuevo imprevisto</ion-title><ion-buttons slot="end"><ion-button (click)="cancel()">Cerrar</ion-button></ion-buttons></ion-toolbar></ion-header>
+  <ion-header><ion-toolbar><ion-title>Nuevo gasto directo</ion-title><ion-buttons slot="end"><ion-button (click)="cancel()">Cerrar</ion-button></ion-buttons></ion-toolbar></ion-header>
   <ion-content class="ion-padding">
     <div class="field"><ion-input label="Fecha" labelPlacement="stacked" type="date" [(ngModel)]="fecha"></ion-input></div>
     <div class="field"><ion-input label="Importe ($)" labelPlacement="stacked" type="number" [(ngModel)]="importe" placeholder="0"></ion-input></div>
     <div class="field"><ion-input label="Descripción" labelPlacement="stacked" [(ngModel)]="descripcion" placeholder="Ej. Reparación"></ion-input></div>
     <div class="fuente-box">
       <span class="fuente-lbl">De dónde sale</span>
-      <div class="fuentes" role="group" aria-label="De dónde sale el imprevisto">
+      <div class="fuentes" role="group" aria-label="De dónde sale el gasto directo">
         @for (f of fuentes; track f.id) {
           <button type="button" class="fuente" [class.on]="(fuente || fuentes[0]?.id)===f.id" [attr.aria-pressed]="(fuente || fuentes[0]?.id)===f.id" (click)="fuente=f.id">{{ f.concepto }}</button>
         }
@@ -180,7 +180,9 @@ export class ImprevistoModalComponent {
         @for (q of periodos; track q) {
           <button type="button" class="seg-btn" [class.on]="tab===q" [attr.aria-pressed]="tab===q" (click)="setTab(q)">
             <span>{{ etiqueta(q) }}</span>
-            <span class="seg-num">{{ pagados(q) }}/{{ total(q) }} pagados</span>
+            @if (!enModoDirectos) {
+              <span class="seg-num">{{ pagados(q) }}/{{ total(q) }} pagados</span>
+            }
           </button>
         }
       </div>
@@ -189,6 +191,7 @@ export class ImprevistoModalComponent {
         <!-- 2. Cuanto va: una cifra grande, la barra y el desglose en tres.
              El verde y el ambar son semanticos: verde = ya pagado,
              ambar = todavia falta. -->
+        @if (!enModoDirectos) {
         <section class="usage">
           <div class="usage-top">
             <div class="usage-main">
@@ -210,8 +213,10 @@ export class ImprevistoModalComponent {
             <div><span class="lbl">Falta</span><b class="money warn">{{ faltante(q) | currency:'MXN':'symbol':'1.0-0' }}</b></div>
           </div>
         </section>
+        }
 
         <!-- 3. Gastos previstos, con check para marcar pagado -->
+        @if (!enModoDirectos) {
         <section class="panel">
           <div class="panel-head">
             <div class="panel-title">
@@ -306,12 +311,13 @@ export class ImprevistoModalComponent {
             }
           </div>
         </section>
+        }
 
         <!-- 4. Imprevistos -->
         <section class="panel">
           <div class="panel-head">
             <div class="panel-title">
-              <span class="lbl">Imprevistos</span>
+              <span class="lbl">Gastos directos</span>
               <span class="count">{{ imprevistos(q).length }} este periodo</span>
             </div>
             <span class="money">{{ impTotal(q) | currency:'MXN':'symbol':'1.0-0' }}</span>
@@ -319,19 +325,17 @@ export class ImprevistoModalComponent {
           <div class="list imp-list">
             @for (i of imprevistos(q); track i.id){
               <div class="imp-row">
-                <time class="imp-date" [attr.datetime]="i.fecha" [attr.aria-label]="impFechaLarga(i.fecha)">
-                  <b>{{ impDia(i.fecha) }}</b>
-                  <small>{{ impMes(i.fecha) }}</small>
-                </time>
-                <div class="imp-info">
-                  <span class="imp-title">{{ i.descripcion }}</span>
-                  <span class="imp-meta">
-                    @if (i.fuente) { <span class="imp-tag">{{ fuenteLabel(i.fuente) }}</span> }
-                    <span class="imp-tag" [class.pagada]="i.pagado" [class.pendiente]="!i.pagado">{{ i.pagado ? 'Pagado' : 'Pendiente' }}</span>
-                  </span>
+                <div class="imp-main">
+                  <div class="imp-line">
+                    <span class="imp-title">{{ i.descripcion }}</span>
+                    <span class="imp-amount">{{ i.importe | currency:'MXN':'symbol':'1.0-0' }}</span>
+                  </div>
+                  <div class="imp-meta">
+                    <time class="imp-date" [attr.datetime]="i.fecha" [attr.aria-label]="impFechaLarga(i.fecha)">{{ impFechaCorta(i.fecha) }}</time>
+                    @if (i.fuente) { <span class="imp-sep" aria-hidden="true">·</span><span class="imp-fuente">{{ fuenteLabel(i.fuente) }}</span> }
+                  </div>
                 </div>
-                <span class="imp-amount">{{ i.importe | currency:'MXN':'symbol':'1.0-0' }}</span>
-                <button type="button" class="del" (click)="confirmDeleteImp(i)" [attr.aria-label]="'Eliminar imprevisto ' + i.descripcion">
+                <button type="button" class="del" (click)="confirmDeleteImp(i)" [attr.aria-label]="'Eliminar gasto directo ' + i.descripcion">
                   <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
                 </button>
               </div>
@@ -339,18 +343,19 @@ export class ImprevistoModalComponent {
             @if(imprevistos(q).length===0){
               <div class="empty">
                 <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
-                <p>Sin imprevistos registrados</p>
+                <p>Sin gastos directos registrados</p>
               </div>
             }
           </div>
           <div class="add-row">
             <ion-button size="small" class="btn-add" (click)="openAddImpModal(q)">
-              <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Agregar imprevisto
+              <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Agregar gasto directo
             </ion-button>
           </div>
         </section>
 
         <!-- 5. Reparto por categoria con el mismo formato que el dashboard. -->
+        @if (!enModoDirectos) {
         <section class="card q-card" [class.collapsed]="isPrevistosCollapsed(q)">
           <button class="q-head" (click)="togglePrevistos(q)" [attr.aria-expanded]="!isPrevistosCollapsed(q)">
             <span class="head-left">
@@ -393,6 +398,7 @@ export class ImprevistoModalComponent {
           </div>
           }
         </section>
+        }
         }
     </div>
   </ion-content>
@@ -461,7 +467,7 @@ export class ImprevistoModalComponent {
   .li-edit{cursor:pointer;transition:background .15s ease}
   .li-edit:hover{background:var(--surface-sunken)}
   .li-edit:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-  .li.paid{background:var(--surface-sunken)}
+  .li.paid{background:#ECFDF5}
   .li.paid .li-title{text-decoration:line-through;color:var(--text-faint)}
   .li-principal{display:flex;align-items:center;gap:var(--sp-3);min-width:0;flex-wrap:wrap}
   .li-title{flex:1 1 auto;font-size:14px;font-weight:600;color:var(--text-body);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -557,30 +563,26 @@ export class ImprevistoModalComponent {
   .cat i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 1px 3px rgba(15,58,93,.1)}
   .money{font-variant-numeric:tabular-nums}
 
-  .imp-list .imp-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto 44px;
-    grid-template-areas:"date info amount del";align-items:center;gap:var(--sp-3);
-    padding:var(--sp-3) var(--sp-4);min-height:72px;border-bottom:1px solid var(--border-subtle)}
+  .imp-list .imp-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;
+    align-items:center;gap:var(--sp-3);
+    padding:var(--sp-3) var(--sp-4);min-height:60px;border-bottom:1px solid var(--border-subtle)}
   .imp-row:last-child{border-bottom:none}
-  .imp-date{grid-area:date;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    width:52px;min-height:52px;border:1px solid var(--border);border-radius:12px;
-    background:var(--surface-sunken);color:var(--text-strong);font-family:'Nunito',sans-serif}
-  .imp-date b{font-size:16px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
-  .imp-date small{margin-top:3px;font-size:10px;font-weight:800;color:var(--text-muted);text-transform:uppercase}
-  .imp-info{grid-area:info;display:flex;flex-direction:column;gap:6px;min-width:0}
-  .imp-title{font-size:14px;font-weight:700;color:var(--text-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .imp-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-  .imp-tag{padding:2px 7px;border:1px solid var(--border);border-radius:999px;background:#fff;
-    font:700 10px/1.4 'Nunito',sans-serif;color:var(--text-muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-  .imp-tag.pagada{color:var(--ok);background:var(--ok-bg);border-color:#cfe8cf}
-  .imp-tag.pendiente{color:#8a6d00;background:#fffbeb;border-color:#fde68a}
-  .imp-amount{grid-area:amount;justify-self:end;font-size:14px;font-weight:800;color:var(--text-strong);
+  .imp-main{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .imp-line{display:flex;align-items:baseline;gap:var(--sp-3);min-width:0}
+  .imp-title{flex:1 1 auto;min-width:0;font-size:14px;font-weight:700;color:var(--text-body);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .imp-amount{flex:none;font-size:15px;font-weight:800;color:var(--text-strong);
     white-space:nowrap;font-variant-numeric:tabular-nums}
-  .imp-list .del{grid-area:del;width:44px;height:44px}
+  .imp-meta{display:flex;align-items:center;gap:6px;min-width:0;
+    font:600 12px/1.3 'Nunito',sans-serif;color:var(--text-muted)}
+  .imp-date{text-transform:capitalize}
+  .imp-sep{color:var(--text-muted);opacity:.6}
+  .imp-fuente{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .imp-list .del{width:44px;height:44px}
 
   @media (max-width:420px){
-    .imp-list .imp-row{grid-template-columns:52px minmax(0,1fr) 44px;
-      grid-template-areas:"date info del" "date amount del";row-gap:4px;padding:var(--sp-3)}
-    .imp-amount{font-size:13px}
+    .imp-list .imp-row{padding:var(--sp-3)}
+    .imp-amount{font-size:14px}
   }
 
   @media (prefers-reduced-motion: reduce){
@@ -596,6 +598,7 @@ export class GastosPage {
   tab: Quincena = this.budget.periodos()[0];
   /** En modo mensual solo hay un bloque, el mes. */
   get esMensual(): boolean { return this.budget.getConfig().tipoPago === 'mensual'; }
+  get enModoDirectos(): boolean { return this.budget.getConfig().tipoGastos === 'directos'; }
   /** Los periodos que existen segun la config. */
   get periodos(): Quincena[] { return this.budget.periodos(); }
   /** Si el tipo de pago cambio, el tab puede apuntar a un periodo que ya no existe. */
@@ -633,15 +636,26 @@ export class GastosPage {
   gastos(q: Quincena) {
     return this.budget.getGastos(q)
       .slice()
-      .sort((a, b) => this.ordenCategoria(a.categoriaId) - this.ordenCategoria(b.categoriaId));
+      .sort((a, b) => {
+        const pa = this.estadoGasto(a) === 'Pagado' ? 1 : 0;
+        const pb = this.estadoGasto(b) === 'Pagado' ? 1 : 0;
+        return pa - pb || this.ordenCategoria(a.categoriaId) - this.ordenCategoria(b.categoriaId);
+      });
   }
   imprevistos(q: Quincena) {
     return this.budget.getImprevistos(q)
       .slice()
       .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
   }
-  impDia(fecha: string) { return this.impFecha(fecha).toLocaleDateString('es-MX', { day: '2-digit' }); }
-  impMes(fecha: string) { return this.impFecha(fecha).toLocaleDateString('es-MX', { month: 'short' }).replace('.', ''); }
+  impFechaCorta(fecha: string) {
+    const d = this.impFecha(fecha);
+    const hoy = new Date();
+    const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+    const mismoDia = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    if (mismoDia(d, hoy)) return 'Hoy';
+    if (mismoDia(d, ayer)) return 'Ayer';
+    return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '');
+  }
   impFechaLarga(fecha: string) { return this.impFecha(fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }); }
   private impFecha(fecha: string) {
     const [anio, mes, dia] = fecha.split('-').map(Number);
@@ -813,7 +827,7 @@ export class GastosPage {
   /** Misma confirmacion para los imprevistos. */
   async confirmDeleteImp(i: Imprevisto) {
     const alert = await this.alertCtrl.create({
-      header: '¿Eliminar imprevisto?',
+      header: '¿Eliminar gasto directo?',
       message: `Se borra "${i.descripcion}" del registro de esta quincena. No se puede deshacer.`,
       buttons: [
         { text: 'Cancelar', role: 'cancel' },

@@ -6,7 +6,9 @@ import { BudgetService } from '../../core/services/budget.service';
 import { addIcons } from 'ionicons';
 import { calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline, createOutline, listOutline, saveOutline, squareOutline, checkboxOutline } from 'ionicons/icons';
 import { RANGOS, TIPOS_PAGO, MODOS_GASTOS_RESET } from '../../core/models/budget.model';
-import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, TipoMembresia } from '../../core/models/budget.model';
+import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, TipoGastos, TipoMembresia } from '../../core/models/budget.model';
+
+type PasoWizard = 'ingreso' | 'pago' | 'tipoGastos' | 'modoPrevistos' | 'resumen';
 
 /**
  * Pantalla para elegir con que datos se restablece la app: ingreso (rango o
@@ -37,13 +39,13 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
       <!-- Progreso: puntos, el actual mas grande. Dice en donde estas sin
            contar porcentajes que nadie lee. -->
       <div class="pasos" aria-hidden="true">
-        @for (p of pasos; track p) {
-          <span class="paso-dot" [class.on]="p === paso" [class.hecho]="p < paso"></span>
+        @for (p of secuencia; track p; let i = $index) {
+          <span class="paso-dot" [class.on]="i === paso" [class.hecho]="i < paso"></span>
         }
       </div>
 
       <!-- ============ PASO 1: rango de ingreso ============ -->
-      @if (paso === 0) {
+      @if (pasoActual === 'ingreso') {
         <div class="cabeza">
           <h1 class="titulo">¿Cuánto entra al mes?</h1>
           <p class="sub">Con esto se arman los gastos de ejemplo. Después los podés cambiar igual.</p>
@@ -72,7 +74,7 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
       }
 
       <!-- ============ PASO 2: tipo de pago ============ -->
-      @if (paso === 1) {
+      @if (pasoActual === 'pago') {
         <div class="cabeza">
           <h1 class="titulo">¿Cómo te pagan?</h1>
           <p class="sub">Define cómo se parte el mes en la app.</p>
@@ -92,8 +94,36 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
         </div>
       }
 
-      <!-- ============ PASO 3: con que gastos arrancar ============ -->
-      @if (paso === 2) {
+      <!-- ============ PASO 3: tipo de gastos ============ -->
+      @if (pasoActual === 'tipoGastos') {
+        <div class="cabeza">
+          <h1 class="titulo">¿Cómo manejás tus gastos?</h1>
+          <p class="sub">Elegí si querés cargar lo que prevés gastar o ir directo a los gastos reales.</p>
+        </div>
+        <div class="opciones" role="radiogroup" aria-label="Tipo de gastos">
+          <button type="button" class="opcion" [class.on]="tipoGastos === 'previstos'" role="radio"
+                  [attr.aria-checked]="tipoGastos === 'previstos'" (click)="elegirTipoGastos('previstos')">
+            <span class="op-ico"><ion-icon name="list-outline" aria-hidden="true"></ion-icon></span>
+            <span class="op-txt">
+              <b>Con gastos previstos</b>
+              <small>Anotás lo que prevés gastar y ves cuánto te quedará. No se descuenta de tu sueldo hasta que lo pagás.</small>
+            </span>
+            <span class="op-check" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="opcion" [class.on]="tipoGastos === 'directos'" role="radio"
+                  [attr.aria-checked]="tipoGastos === 'directos'" (click)="elegirTipoGastos('directos')">
+            <span class="op-ico"><ion-icon name="wallet-outline" aria-hidden="true"></ion-icon></span>
+            <span class="op-txt">
+              <b>Solo gastos directos</b>
+              <small>Sin previstos: arrancás con tu sueldo y cada gasto directo que cargues se descuenta.</small>
+            </span>
+            <span class="op-check" aria-hidden="true"></span>
+          </button>
+        </div>
+      }
+
+      <!-- ============ PASO 4: con que gastos previstos arrancar ============ -->
+      @if (pasoActual === 'modoPrevistos') {
         <div class="cabeza">
           <h1 class="titulo">¿Qué gastos previstos cargamos?</h1>
           <p class="sub">Elegí con qué gastos previstos querés arrancar.</p>
@@ -134,7 +164,7 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
       }
 
       <!-- ============ PASO 4: resumen y confirmar ============ -->
-      @if (paso === 3) {
+      @if (pasoActual === 'resumen') {
         <div class="cabeza">
           <h1 class="titulo">Todo listo</h1>
           <p class="sub">Revisá antes de aplicar. Se borra lo que cargaste a mano.</p>
@@ -143,8 +173,11 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
         <div class="card resumen">
           <div class="row"><span>Ingreso</span><b>{{ etiquetaRango }}</b></div>
           <div class="row"><span>Tipo de pago</span><b>{{ etiquetaPago }}</b></div>
-          <div class="row"><span>Gastos</span><b>{{ etiquetaModoGastos }}</b></div>
-          <div class="row"><span>Cantidad</span><b>{{ resumenGastos }}</b></div>
+          <div class="row"><span>Gastos</span><b>{{ etiquetaTipoGastos }}</b></div>
+          @if (tipoGastos === 'previstos') {
+            <div class="row"><span>Previstos</span><b>{{ etiquetaModoGastos }}</b></div>
+            <div class="row"><span>Cantidad</span><b>{{ resumenGastos }}</b></div>
+          }
         </div>
 
         <!-- Aviso destructivo: va al final, con el color semantico de "mal". -->
@@ -160,7 +193,7 @@ import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, 
       <!-- Barra de accion: dentro del scroll pero pegada al borde inferior
            (sticky), para que el boton se vea siempre sin tapar el contenido. -->
       <div class="acciones">
-        @if (paso < 3) {
+        @if (!esUltimoPaso) {
           <button type="button" class="btn-primario" (click)="siguiente()">
             Continuar
             <ion-icon slot="end" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
@@ -286,18 +319,28 @@ export class ResetWizardComponent {
   private modalCtrl = inject(ModalController);
   private budget = inject(BudgetService);
 
-  pasos = [0, 1, 2, 3];
   paso = 0;
   rango: RangoIngreso = this.budget.getConfig().rango;
   montoPersonalizado: number | null = this.budget.getConfig().montoPersonalizado ?? null;
   tipoPago: TipoPago = this.budget.getConfig().tipoPago;
   /** La membresia ya no se pregunta aca: se conserva la que esta guardada. */
   membresia: TipoMembresia = this.budget.getConfig().membresia;
+  tipoGastos: TipoGastos = this.budget.getConfig().tipoGastos;
   modoGastos: ModoGastosReset = 'default';
   error = '';
   rangos = RANGOS;
   tiposPago = TIPOS_PAGO;
   modosGastos = MODOS_GASTOS_RESET;
+
+  /** Los pasos dependen de si se cargan previstos o solo directos. */
+  get secuencia(): PasoWizard[] {
+    return this.tipoGastos === 'directos'
+      ? ['ingreso', 'pago', 'tipoGastos', 'resumen']
+      : ['ingreso', 'pago', 'tipoGastos', 'modoPrevistos', 'resumen'];
+  }
+  get pasoActual(): PasoWizard { return this.secuencia[Math.min(this.paso, this.secuencia.length - 1)]; }
+  get esUltimoPaso(): boolean { return this.paso >= this.secuencia.length - 1; }
+  elegirTipoGastos(t: TipoGastos) { this.tipoGastos = t; this.error = ''; if (t === 'directos') this.modoGastos = 'vacio'; }
   categoriasDefault = this.budget.categoriasDefault();
   categoriasSeleccionadas: string[] = [];
 
@@ -331,8 +374,13 @@ export class ResetWizardComponent {
       : this.rangos.find(r => r.id === this.rango)?.etiqueta ?? '';
   }
   get etiquetaPago(): string { return this.tiposPago.find(t => t.id === this.tipoPago)?.etiqueta ?? ''; }
-  get etiquetaModoGastos(): string { return this.modosGastos.find(m => m.id === this.modoGastos)?.etiqueta ?? ''; }
+  get etiquetaTipoGastos(): string { return this.tipoGastos === 'directos' ? 'Solo gastos directos' : 'Con gastos previstos'; }
+  get etiquetaModoGastos(): string {
+    if (this.tipoGastos === 'directos') return 'Solo gastos directos';
+    return this.modosGastos.find(m => m.id === this.modoGastos)?.etiqueta ?? '';
+  }
   get resumenGastos(): string {
+    if (this.tipoGastos === 'directos') return 'Sin gastos previstos (solo directos)';
     if (this.modoGastos === 'vacio') return 'Sin gastos previstos';
     if (this.modoGastos === 'actuales') return `${this.budget.getGastos().length} gastos previstos actuales limpios`;
     if (this.modoGastos === 'seleccion') {
@@ -344,6 +392,7 @@ export class ResetWizardComponent {
     return `${resumen.gastos} gastos previstos · ${this.fmtMonto(resumen.previstos)}`;
   }
   get avisoGastos(): string {
+    if (this.tipoGastos === 'directos') return 'No se cargan gastos previstos: arrancás con tu ingreso y cada gasto directo se descuenta de tu sueldo.';
     if (this.modoGastos === 'actuales') return 'Se conservan tus gastos limpios (sin pagos ni abonos) y tus categorías; presupuesto, cuentas y movimientos vuelven a ser de ejemplo.';
     if (this.modoGastos === 'vacio') return 'La lista de gastos previstos queda vacía; presupuesto, cuentas y movimientos vuelven a ser de ejemplo.';
     if (this.modoGastos === 'seleccion') return 'Se cargan solo los gastos previstos de las categorías que seleccionaste; el resto vuelve a ser de ejemplo.';
@@ -353,29 +402,30 @@ export class ResetWizardComponent {
 
   private fmtMonto(n: number): string { return `$${n.toLocaleString('es-MX')}`; }
   private config(): ConfigApp {
-    const cfg: ConfigApp = { rango: this.rango, tipoPago: this.tipoPago, membresia: this.membresia };
+    const cfg: ConfigApp = { rango: this.rango, tipoPago: this.tipoPago, membresia: this.membresia, tipoGastos: this.tipoGastos };
     return this.rango === 'personalizado' ? { ...cfg, montoPersonalizado: Number(this.montoPersonalizado) || 0 } : cfg;
   }
 
   siguiente() {
-    if (this.paso === 0 && this.rango === 'personalizado' && !(Number(this.montoPersonalizado) > 0)) {
+    if (this.pasoActual === 'ingreso' && this.rango === 'personalizado' && !(Number(this.montoPersonalizado) > 0)) {
       this.error = 'Poné un monto mayor a 0 para seguir.';
       return;
     }
-    if (this.paso === 2 && this.modoGastos === 'seleccion' && this.categoriasSeleccionadas.length === 0) {
+    if (this.pasoActual === 'modoPrevistos' && this.modoGastos === 'seleccion' && this.categoriasSeleccionadas.length === 0) {
       this.error = 'Elegí al menos una categoría para seguir.';
       return;
     }
     this.error = '';
-    if (this.paso < 3) this.paso++;
+    if (!this.esUltimoPaso) this.paso++;
   }
-  atras() { if (this.paso === 0) this.modalCtrl.dismiss(null, 'cancel'); else this.paso--; }
-  /** Se confirma: ademas de los datos va el rol, que es lo que mira el perfil. */
+  atras() { if (this.paso === 0) this.modalCtrl.dismiss(null, 'cancel'); else { this.error = ''; this.paso--; } }
+  /** Se confirma: ademas de los datos va el modo de gastos elegido. */
   aplicar() {
+    const esDirectos = this.tipoGastos === 'directos';
     const resultado: ResetWizardResult = {
       config: this.config(),
-      modoGastos: this.modoGastos,
-      ...(this.modoGastos === 'seleccion' ? { categoriasSeleccionadas: this.categoriasSeleccionadas } : {})
+      modoGastos: esDirectos ? 'vacio' : this.modoGastos,
+      ...(!esDirectos && this.modoGastos === 'seleccion' ? { categoriasSeleccionadas: this.categoriasSeleccionadas } : {})
     };
     this.modalCtrl.dismiss(resultado, 'confirm');
   }

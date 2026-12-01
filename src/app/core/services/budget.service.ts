@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { StorageService } from './storage.service';
-import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, FuenteDinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, MovConfig, ConfigApp, RangoIngreso, RangoPredefinido, ModoGastosReset, TipoPago, TipoMembresia, BackupSnapshot, PeriodosCerrados } from '../models/budget.model';
+import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, FuenteDinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, MovConfig, ConfigApp, RangoIngreso, RangoPredefinido, ModoGastosReset, TipoPago, TipoGastos, TipoMembresia, BackupSnapshot, PeriodosCerrados } from '../models/budget.model';
 
 const COLOR_CATEGORIA = /^#[0-9a-f]{6}$/i;
 
@@ -353,7 +353,7 @@ function seedPresupuesto(cfg: ConfigApp): Presupuesto {
     : { q1: bloque(Math.round(mes / 2), vales), q2: bloque(Math.round(mes / 2), vales), men: vacio };
 }
 
-const DEFAULT_CONFIG: ConfigApp = { rango: '20-40', tipoPago: 'quincenas', membresia: 'mensual' };
+const DEFAULT_CONFIG: ConfigApp = { rango: '20-40', tipoPago: 'quincenas', membresia: 'mensual', tipoGastos: 'previstos' };
 
 
 const DEFAULT_PAGOS_TC: PagoTC[] = [
@@ -444,7 +444,8 @@ function migrateConfig(raw: any): ConfigApp {
     : ['8-15', '15-20', '20-40'].includes(c.rango) ? c.rango : DEFAULT_CONFIG.rango;
   const tipoPago: TipoPago = c.tipoPago === 'mensual' || c.tipoPago === 'quincenas' ? c.tipoPago : DEFAULT_CONFIG.tipoPago;
   const membresia: TipoMembresia = c.membresia === 'anual' ? 'anual' : 'mensual';
-  return { rango, tipoPago, membresia, ...(rango === 'personalizado' ? { montoPersonalizado } : {}) };
+  const tipoGastos: TipoGastos = c.tipoGastos === 'directos' ? 'directos' : 'previstos';
+  return { rango, tipoPago, membresia, tipoGastos, ...(rango === 'personalizado' ? { montoPersonalizado } : {}) };
 }
 
 function migrarCategorias(raw: any): Categoria[] {
@@ -903,21 +904,23 @@ export class BudgetService {
    */
   resetConConfig(cfg: ConfigApp, modo: ModoGastosReset = 'default', categoriasSeleccionadas: string[] = []) {
     const limpio = migrateConfig(cfg);
+    // En modo "solo directos" no se cargan gastos previstos: equivale a arrancar vacio.
+    const modoEfectivo: ModoGastosReset = limpio.tipoGastos === 'directos' ? 'vacio' : modo;
     const gastosActuales = this.clonar(this.getGastos());
     const seleccion = categoriasSeleccionadas.length ? categoriasSeleccionadas : DEFAULT_CATEGORIAS.map(c => c.id);
     this.storage.set('config', limpio);
     this._config$.next(limpio);
-    const categorias = modo === 'actuales' ? this.getCategorias()
-      : modo === 'seleccion' ? this.categoriasDefault().filter(c => seleccion.includes(c.id))
+    const categorias = modoEfectivo === 'actuales' ? this.getCategorias()
+      : modoEfectivo === 'seleccion' ? this.categoriasDefault().filter(c => seleccion.includes(c.id))
       : this.categoriasDefault();
     this._categorias$.next(categorias);
     this.persistCategorias(categorias);
     // Borra lo del usuario y siembra lo que corresponda segun el modo elegido.
     for (const key of ['gastos', 'imprevistos', 'deudas', 'deudores', 'deudoresLista', 'movimientos', 'periodosCerrados'] as const) this.storage.remove(key);
     const defaults = () => this.gastosDefaultPara(limpio);
-    const gastos = modo === 'default' ? defaults()
-      : modo === 'seleccion' ? defaults().filter(g => seleccion.includes(g.categoriaId))
-      : modo === 'vacio' ? []
+    const gastos = modoEfectivo === 'default' ? defaults()
+      : modoEfectivo === 'seleccion' ? defaults().filter(g => seleccion.includes(g.categoriaId))
+      : modoEfectivo === 'vacio' ? []
       : gastosActuales.map(g => this.normalizarGasto({
           ...g,
           previsto: Number(g.previsto) || 0,
