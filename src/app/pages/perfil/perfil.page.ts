@@ -77,19 +77,21 @@ import { Categoria, RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp, ResetWizardResult
             <b class="money" [class.neg]="sobranteMes < 0" [class.cero]="sobranteMes === 0">{{ sobranteMes | currency:'MXN':'symbol':'1.0-0' }}</b>
           </div>
         </div>
-        <div class="section-sub">Mayores categorías</div>
-        <div class="top">
-          @for (r of topCategorias; track r.id) {
-          <div class="top-row">
-            <span class="cat"><i [style.background]="r.color"></i>{{ r.nombre }}</span>
-            <span class="bar"><span [style.width.%]="r.pct"></span></span>
-            <b class="money">{{ r.total | currency:'MXN':'symbol':'1.0-0' }}</b>
+        @if (!enModoDirectos) {
+          <div class="section-sub">Mayores categorías</div>
+          <div class="top">
+            @for (r of topCategorias; track r.id) {
+            <div class="top-row">
+              <span class="cat"><i [style.background]="r.color"></i>{{ r.nombre }}</span>
+              <span class="bar"><span [style.width.%]="r.pct"></span></span>
+              <b class="money">{{ r.total | currency:'MXN':'symbol':'1.0-0' }}</b>
+            </div>
+            }
+            @if (topCategorias.length === 0) {
+              <div class="empty">Sin gastos registrados este mes</div>
+            }
           </div>
-          }
-          @if (topCategorias.length === 0) {
-            <div class="empty">Sin gastos registrados este mes</div>
-          }
-        </div>
+        }
       </div>
 
       <!-- 4. Zona destructiva. Va al final y sola: si estuviera arriba
@@ -122,16 +124,18 @@ import { Categoria, RANGOS, TIPOS_PAGO, MEMBRESIAS, ConfigApp, ResetWizardResult
         </ion-button>
       </div>
 
-      <div class="card categorias-nav">
-        <div class="config-head">
-          <span class="lbl">Categorías</span>
-          <span class="badge">{{ categorias.length }}</span>
+      @if (!enModoDirectos) {
+        <div class="card categorias-nav">
+          <div class="config-head">
+            <span class="lbl">Categorías</span>
+            <span class="badge">{{ categorias.length }}</span>
+          </div>
+          <p class="config-hint">Administrá las categorías para clasificar tus gastos (hogar, carro, ahorro, etc.).</p>
+          <ion-button expand="block" fill="outline" (click)="irCategorias()">
+            <ion-icon slot="start" name="list-outline" aria-hidden="true"></ion-icon> Ver y agregar categorías
+          </ion-button>
         </div>
-        <p class="config-hint">Administrá las categorías para clasificar tus gastos (hogar, carro, ahorro, etc.).</p>
-        <ion-button expand="block" fill="outline" (click)="irCategorias()">
-          <ion-icon slot="start" name="list-outline" aria-hidden="true"></ion-icon> Ver y agregar categorías
-        </ion-button>
-      </div>
+      }
 
       <div class="card danger">
         <span class="lbl">Restablecer datos</span>
@@ -325,6 +329,7 @@ export class PerfilPage {
   }
   get etiquetaPago(): string { return TIPOS_PAGO.find(t => t.id === this.config.tipoPago)?.etiqueta ?? ''; }
   get etiquetaTipoGastos(): string { return this.config.tipoGastos === 'directos' ? 'Solo gastos directos' : 'Con gastos previstos'; }
+  get enModoDirectos(): boolean { return this.config.tipoGastos === 'directos'; }
   get etiquetaMembresia(): string { return MEMBRESIAS.find(m => m.id === this.config.membresia)?.etiqueta ?? ''; }
 
   irCategorias() { this.router.navigateByUrl('/tabs/categorias'); }
@@ -339,7 +344,7 @@ export class PerfilPage {
     const { data, role } = await modal.onWillDismiss();
     if (role === 'confirm' && data) {
       const resultado = data as ResetWizardResult;
-      this.budget.resetConConfig(resultado.config, resultado.modoGastos, resultado.categoriasSeleccionadas ?? []);
+      this.budget.resetConConfig(resultado.config, resultado.modoGastos, resultado.categoriasSeleccionadas ?? [], resultado.limpiar);
       this.refresh();
     }
   }

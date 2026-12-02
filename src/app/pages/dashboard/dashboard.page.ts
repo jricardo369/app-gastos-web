@@ -61,6 +61,11 @@ const APP_VERSION = pkg['version'];
           <span class="count">{{ enModoDirectos ? 'ingreso total − directos' : 'ingreso total − previstos − directos' }}</span>
         </div>
 
+        <button type="button" class="stat-link res-ver" (click)="go('/tabs/ingresos')" aria-label="Ver ingresos">
+          Ver ingresos
+          <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+
         <!-- Medidor: cuanto de lo recibido ya se gasto. La marca dice donde
              deberia estar el gasto si se cumple lo planeado. -->
         <div class="med" [class.pasado]="gastoRealGlobal > planeadoGlobal" [class.excedido]="gastoRealGlobal > ingresoTotalGlobal">
@@ -79,13 +84,7 @@ const APP_VERSION = pkg['version'];
              el ingreso menos lo previsto menos los variables es lo que sobra. -->
         <div class="res-stats">
           <div class="stat stat-ingreso">
-            <div class="stat-head">
-              <span class="lbl">Ingreso total</span>
-              <button type="button" class="stat-link" (click)="go('/tabs/ingresos')" aria-label="Ver ingresos">
-                Ver ingresos
-                <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
-              </button>
-            </div>
+            <span class="lbl">Ingreso total</span>
             <b class="money">{{ ingresoTotalGlobal | currency:'MXN':'symbol':'1.0-0' }}</b>
           </div>
           @if (!enModoDirectos) {
@@ -330,7 +329,7 @@ const APP_VERSION = pkg['version'];
     .med-tick{width:3px;height:10px;background:var(--c-primary);border-radius:2px;display:inline-block;flex:none}
 
     /* Stats resumen: filas compactas sobre el azul claro */
-    .res-stats{grid-area:stats;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px;min-width:0}
+    .res-stats{grid-area:stats;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px;min-width:0;padding-top:38px}
     .res-stats .stat{display:flex;flex-direction:column;gap:1px;min-width:0;padding:3px 0;border-bottom:1px solid #dceeff}
     .res-stats .stat:nth-child(n+3){border-bottom:none}
     .res-stats .stat:nth-child(1) .money,.res-stats .stat:nth-child(2) .money{color:var(--c-primary-dark)}
@@ -342,7 +341,10 @@ const APP_VERSION = pkg['version'];
     .stat-link ion-icon{font-size:14px}
     .stat-link:hover{background:rgba(156,39,176,.08)}
     .stat-link:focus-visible{outline:2px solid #9c27b0;outline-offset:2px}
+    .res-ver{position:absolute;top:8px;right:12px;z-index:2;margin:0;min-height:0;padding:8px 10px;background:#fff;border-radius:999px;box-shadow:0 2px 8px rgba(0,100,250,.12)}
+    .res-ver:hover{background:#f3e8ff}
     @media(max-width:600px){.resumen{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "med" "stats";padding:12px 14px}
+      .res-hero{padding-right:92px}
       .res-stats{margin-top:4px;padding-top:8px;border-top:1px solid #cfe8ff}}
 
    .usage-rest{color:var(--c-muted);font-size:10px;font-weight:600}

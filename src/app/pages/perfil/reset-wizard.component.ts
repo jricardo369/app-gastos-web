@@ -4,11 +4,11 @@ import { IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, Ion
 import { ModalController } from '@ionic/angular';
 import { BudgetService } from '../../core/services/budget.service';
 import { addIcons } from 'ionicons';
-import { calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline, createOutline, listOutline, saveOutline, squareOutline, checkboxOutline } from 'ionicons/icons';
+import { calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline, createOutline, listOutline, saveOutline, squareOutline, checkboxOutline, cardOutline, peopleOutline, swapHorizontalOutline } from 'ionicons/icons';
 import { RANGOS, TIPOS_PAGO, MODOS_GASTOS_RESET } from '../../core/models/budget.model';
 import { ConfigApp, RangoIngreso, ModoGastosReset, ResetWizardResult, TipoPago, TipoGastos, TipoMembresia } from '../../core/models/budget.model';
 
-type PasoWizard = 'ingreso' | 'pago' | 'tipoGastos' | 'modoPrevistos' | 'resumen';
+type PasoWizard = 'ingreso' | 'pago' | 'tipoGastos' | 'modoPrevistos' | 'limpiar' | 'resumen';
 
 /**
  * Pantalla para elegir con que datos se restablece la app: ingreso (rango o
@@ -163,7 +163,47 @@ type PasoWizard = 'ingreso' | 'pago' | 'tipoGastos' | 'modoPrevistos' | 'resumen
         }
       }
 
-      <!-- ============ PASO 4: resumen y confirmar ============ -->
+      <!-- ============ PASO 5: que datos viejos borrar ============ -->
+      @if (pasoActual === 'limpiar') {
+        <div class="cabeza">
+          <h1 class="titulo">¿Querés borrar datos viejos?</h1>
+          <p class="sub">Elegí qué datos borrar para arrancar desde cero. Lo que no marques se conserva.</p>
+        </div>
+        <div class="opciones" role="group" aria-label="Datos a borrar">
+          <button type="button" class="opcion" [class.on]="borrarDeudas" role="checkbox"
+                  [attr.aria-checked]="borrarDeudas" (click)="toggleDeudas()">
+            <span class="op-ico"><ion-icon name="card-outline" aria-hidden="true"></ion-icon></span>
+            <span class="op-txt">
+              <b>Deudas</b>
+              <small>Borra las deudas generales y los pagos recurrentes de tarjeta.</small>
+            </span>
+            <span class="op-check" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="opcion" [class.on]="borrarDeudores" role="checkbox"
+                  [attr.aria-checked]="borrarDeudores" (click)="toggleDeudores()">
+            <span class="op-ico"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></span>
+            <span class="op-txt">
+              <b>Deudores (Me deben)</b>
+              <small>Borra las personas que te deben y sus saldos.</small>
+            </span>
+            <span class="op-check" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="opcion" [class.on]="borrarMovimientos" role="checkbox"
+                  [attr.aria-checked]="borrarMovimientos" (click)="toggleMovimientos()">
+            <span class="op-ico"><ion-icon name="swap-horizontal-outline" aria-hidden="true"></ion-icon></span>
+            <span class="op-txt">
+              <b>Movimientos TC</b>
+              <small>Borra los movimientos de tarjeta de crédito.</small>
+            </span>
+            <span class="op-check" aria-hidden="true"></span>
+          </button>
+        </div>
+        <button type="button" class="enlace-todos" (click)="alternarTodos()">
+          {{ todosSeleccionados ? 'No borrar ninguno' : 'Borrar todos' }}
+        </button>
+      }
+
+      <!-- ============ PASO 6: resumen y confirmar ============ -->
       @if (pasoActual === 'resumen') {
         <div class="cabeza">
           <h1 class="titulo">Todo listo</h1>
@@ -178,6 +218,9 @@ type PasoWizard = 'ingreso' | 'pago' | 'tipoGastos' | 'modoPrevistos' | 'resumen
             <div class="row"><span>Previstos</span><b>{{ etiquetaModoGastos }}</b></div>
             <div class="row"><span>Cantidad</span><b>{{ resumenGastos }}</b></div>
           }
+          <div class="row"><span>Deudas</span><b>{{ borrarDeudas ? 'Se borran' : 'Se conservan' }}</b></div>
+          <div class="row"><span>Me deben</span><b>{{ borrarDeudores ? 'Se borran' : 'Se conservan' }}</b></div>
+          <div class="row"><span>Movimientos TC</span><b>{{ borrarMovimientos ? 'Se borran' : 'Se conservan' }}</b></div>
         </div>
 
         <!-- Aviso destructivo: va al final, con el color semantico de "mal". -->
@@ -260,6 +303,9 @@ type PasoWizard = 'ingreso' | 'pago' | 'tipoGastos' | 'modoPrevistos' | 'resumen
   .monto-card{padding:var(--sp-2) var(--sp-4)}
   .monto-card ion-input{--padding-start:0;--padding-end:0;font-size:16px;color:var(--text-strong)}
   .err{margin:0;color:var(--bad);font-size:12px;font-weight:700}
+  .enlace-todos{align-self:flex-start;background:none;border:none;padding:4px 0;cursor:pointer;
+    color:var(--accent);font-family:inherit;font-size:13px;font-weight:800}
+  .enlace-todos:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
   .cats{display:flex;flex-direction:column;gap:var(--sp-2)}
   .cats>b{font-size:14px;color:var(--text-strong)}
@@ -332,11 +378,29 @@ export class ResetWizardComponent {
   tiposPago = TIPOS_PAGO;
   modosGastos = MODOS_GASTOS_RESET;
 
+  /** Qué datos viejos se borran en el paso "limpiar" (arrancar desde cero). */
+  borrarDeudas = true;
+  borrarDeudores = true;
+  borrarMovimientos = true;
+
+  get todosSeleccionados(): boolean {
+    return this.borrarDeudas && this.borrarDeudores && this.borrarMovimientos;
+  }
+  toggleDeudas() { this.borrarDeudas = !this.borrarDeudas; }
+  toggleDeudores() { this.borrarDeudores = !this.borrarDeudores; }
+  toggleMovimientos() { this.borrarMovimientos = !this.borrarMovimientos; }
+  alternarTodos() {
+    const valor = !this.todosSeleccionados;
+    this.borrarDeudas = valor;
+    this.borrarDeudores = valor;
+    this.borrarMovimientos = valor;
+  }
+
   /** Los pasos dependen de si se cargan previstos o solo directos. */
   get secuencia(): PasoWizard[] {
     return this.tipoGastos === 'directos'
-      ? ['ingreso', 'pago', 'tipoGastos', 'resumen']
-      : ['ingreso', 'pago', 'tipoGastos', 'modoPrevistos', 'resumen'];
+      ? ['ingreso', 'pago', 'tipoGastos', 'limpiar', 'resumen']
+      : ['ingreso', 'pago', 'tipoGastos', 'modoPrevistos', 'limpiar', 'resumen'];
   }
   get pasoActual(): PasoWizard { return this.secuencia[Math.min(this.paso, this.secuencia.length - 1)]; }
   get esUltimoPaso(): boolean { return this.paso >= this.secuencia.length - 1; }
@@ -363,7 +427,7 @@ export class ResetWizardComponent {
   }
 
   constructor() {
-    addIcons({ calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline, createOutline, listOutline, saveOutline, squareOutline, checkboxOutline });
+    addIcons({ calendarOutline, walletOutline, alertCircleOutline, checkmarkCircleOutline, closeOutline, arrowBackOutline, arrowForwardOutline, createOutline, listOutline, saveOutline, squareOutline, checkboxOutline, cardOutline, peopleOutline, swapHorizontalOutline });
   }
 
   iconoRango(id: RangoIngreso): string { return id === 'personalizado' ? 'create-outline' : 'wallet-outline'; }
@@ -425,7 +489,8 @@ export class ResetWizardComponent {
     const resultado: ResetWizardResult = {
       config: this.config(),
       modoGastos: esDirectos ? 'vacio' : this.modoGastos,
-      ...(!esDirectos && this.modoGastos === 'seleccion' ? { categoriasSeleccionadas: this.categoriasSeleccionadas } : {})
+      ...(!esDirectos && this.modoGastos === 'seleccion' ? { categoriasSeleccionadas: this.categoriasSeleccionadas } : {}),
+      limpiar: { deudas: this.borrarDeudas, deudores: this.borrarDeudores, movimientos: this.borrarMovimientos }
     };
     this.modalCtrl.dismiss(resultado, 'confirm');
   }

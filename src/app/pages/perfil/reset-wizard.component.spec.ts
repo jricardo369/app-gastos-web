@@ -55,6 +55,11 @@ describe('ResetWizardComponent', () => {
 
     await tocarBoton();
     expect(comp.paso).toBe(4);
+    expect(texto()).toContain('¿Querés borrar datos viejos?');
+    expect(await barra()).toContain('Continuar');
+
+    await tocarBoton();
+    expect(comp.paso).toBe(5);
     expect(texto()).toContain('Todo listo');
     expect(await barra()).toContain('Restablecer con estos datos');
   });
@@ -79,7 +84,8 @@ describe('ResetWizardComponent', () => {
     comp.tipoPago = 'mensual';
     comp.modoGastos = 'vacio';
     await tocarBoton();          // tipo de gastos -> gastos previstos
-    await tocarBoton();          // gastos previstos -> resumen
+    await tocarBoton();          // gastos previstos -> limpiar
+    await tocarBoton();          // limpiar -> resumen
     expect(texto()).toContain('Todo listo');
     expect(texto()).toContain('Sin gastos previstos');
 
@@ -89,6 +95,7 @@ describe('ResetWizardComponent', () => {
       {
         config: { rango: '15-20', tipoPago: 'mensual', membresia: comp.membresia, tipoGastos: 'previstos' },
         modoGastos: 'vacio',
+        limpiar: { deudas: true, deudores: true, movimientos: true },
       },
       'confirm'
     );
@@ -101,7 +108,10 @@ describe('ResetWizardComponent', () => {
     comp.elegirTipoGastos('directos');
     await fixture.whenStable();
 
-    await tocarBoton();          // tipo de gastos -> resumen (sin pasar por previstos)
+    await tocarBoton();          // tipo de gastos -> limpiar (sin pasar por previstos)
+    expect(texto()).toContain('¿Querés borrar datos viejos?');
+    expect(texto()).not.toContain('¿Qué gastos previstos cargamos?');
+    await tocarBoton();          // limpiar -> resumen
     expect(texto()).toContain('Todo listo');
     expect(texto()).not.toContain('¿Qué gastos previstos cargamos?');
     expect(texto()).toContain('Solo gastos directos');
@@ -112,6 +122,7 @@ describe('ResetWizardComponent', () => {
       {
         config: { rango: comp.rango, tipoPago: comp.tipoPago, membresia: comp.membresia, tipoGastos: 'directos' },
         modoGastos: 'vacio',
+        limpiar: { deudas: true, deudores: true, movimientos: true },
       },
       'confirm'
     );

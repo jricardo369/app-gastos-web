@@ -40,6 +40,14 @@ export interface ResetWizardResult {
   config: ConfigApp;
   modoGastos: ModoGastosReset;
   categoriasSeleccionadas?: string[];
+  limpiar?: LimpiarReset;
+}
+
+/** Qué datos extra se borran al restablecer, para poder arrancar desde cero. */
+export interface LimpiarReset {
+  deudas: boolean;
+  deudores: boolean;
+  movimientos: boolean;
 }
 
 /** Opciones de ingreso, en el orden en que se ofrecen. */

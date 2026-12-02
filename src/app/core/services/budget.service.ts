@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { StorageService } from './storage.service';
-import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, FuenteDinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, MovConfig, ConfigApp, RangoIngreso, RangoPredefinido, ModoGastosReset, TipoPago, TipoGastos, TipoMembresia, BackupSnapshot, PeriodosCerrados } from '../models/budget.model';
+import { Categoria, Gasto, Imprevisto, Presupuesto, PresupuestoQuincena, IngresoEntry, Dinero, FuenteDinero, Quincena, FiltroQuincena, PagoTC, Deuda, Deudor, Movimiento, MovConfig, ConfigApp, RangoIngreso, RangoPredefinido, ModoGastosReset, TipoPago, TipoGastos, TipoMembresia, BackupSnapshot, PeriodosCerrados, LimpiarReset } from '../models/budget.model';
 
 const COLOR_CATEGORIA = /^#[0-9a-f]{6}$/i;
 
@@ -357,25 +357,9 @@ const DEFAULT_CONFIG: ConfigApp = { rango: '20-40', tipoPago: 'quincenas', membr
 
 
 const DEFAULT_PAGOS_TC: PagoTC[] = [
-  { id: '1', fechaCompra: '2025-11-22', desc: 'TV', monto: 1270, mensualidad: 12, mensualidadPagada: 9, montoTotal: 15240, pagado: false },
-  { id: '2', fechaCompra: '2025-11-22', desc: 'SEGURO TV', monto: 239, mensualidad: 12, mensualidadPagada: 9, montoTotal: 2868, pagado: false },
-  { id: '3', fechaCompra: '2026-03-04', desc: 'NETFLIX', monto: 119, mensualidad: 1, mensualidadPagada: 0, montoTotal: 119, pagado: false },
-  { id: '4', fechaCompra: '2026-03-06', desc: 'MEGACABLE', monto: 619, mensualidad: 1, mensualidadPagada: 0, montoTotal: 619, pagado: false },
-  { id: '5', fechaCompra: '2026-03-04', desc: 'DISNEY +', monto: 159, mensualidad: 1, mensualidadPagada: 0, montoTotal: 159, pagado: false },
-  { id: '6', fechaCompra: '2026-03-04', desc: 'XBOX GAME-PASS', monto: 220, mensualidad: 1, mensualidadPagada: 0, montoTotal: 219, pagado: false },
-  { id: '7', fechaCompra: '2026-03-04', desc: 'GITHUB COPILOT', monto: 185, mensualidad: 1, mensualidadPagada: 0, montoTotal: 185, pagado: false },
-  { id: '8', fechaCompra: '2026-03-04', desc: 'NETFLIX MA', monto: 139, mensualidad: 1, mensualidadPagada: 0, montoTotal: 119, pagado: false },
-  { id: '9', fechaCompra: '2026-03-30', desc: 'SPOTIFY', monto: 239, mensualidad: 1, mensualidadPagada: 0, montoTotal: 240, pagado: false },
-  { id: '10', fechaCompra: '2026-03-30', desc: 'SALDO TELCEL', monto: 200, mensualidad: 1, mensualidadPagada: 0, montoTotal: 200, pagado: false },
 ];
 
 const DEFAULT_MOVIMIENTOS: Movimiento[] = [
-  { id: 'm1', fecha: '2026-03-08', descripcion: 'Saldo inicial', compras: 0, abonos: 0 },
-  { id: 'm2', fecha: '2026-03-08', descripcion: 'Inicio', compras: 2.65, abonos: 0 },
-  { id: 'm3', fecha: '2026-03-09', descripcion: 'Pago', compras: 0, abonos: 19800 },
-  { id: 'm4', fecha: '2026-03-06', descripcion: 'Gasolina', compras: 300, abonos: 0 },
-  { id: 'm5', fecha: '2026-03-07', descripcion: 'Ortiz Vera', compras: 147, abonos: 0 },
-  { id: 'm6', fecha: '2026-03-10', descripcion: 'Xbox live', compras: 219, abonos: 0 },
 ];
 
 /**
@@ -902,12 +886,14 @@ export class BudgetService {
    * los actuales limpios (sin pagos ni abonos).
    * No recarga la pagina: actualiza los observables para que se vea al toque.
    */
-  resetConConfig(cfg: ConfigApp, modo: ModoGastosReset = 'default', categoriasSeleccionadas: string[] = []) {
+  resetConConfig(cfg: ConfigApp, modo: ModoGastosReset = 'default', categoriasSeleccionadas: string[] = [], limpiar?: LimpiarReset) {
     const limpio = migrateConfig(cfg);
     // En modo "solo directos" no se cargan gastos previstos: equivale a arrancar vacio.
     const modoEfectivo: ModoGastosReset = limpio.tipoGastos === 'directos' ? 'vacio' : modo;
     const gastosActuales = this.clonar(this.getGastos());
     const seleccion = categoriasSeleccionadas.length ? categoriasSeleccionadas : DEFAULT_CATEGORIAS.map(c => c.id);
+    // Sin eleccion explicita se limpia todo para arrancar desde cero.
+    const borrar: LimpiarReset = limpiar ?? { deudas: true, deudores: true, movimientos: true };
     this.storage.set('config', limpio);
     this._config$.next(limpio);
     const categorias = modoEfectivo === 'actuales' ? this.getCategorias()
@@ -916,7 +902,8 @@ export class BudgetService {
     this._categorias$.next(categorias);
     this.persistCategorias(categorias);
     // Borra lo del usuario y siembra lo que corresponda segun el modo elegido.
-    for (const key of ['gastos', 'imprevistos', 'deudas', 'deudores', 'deudoresLista', 'movimientos', 'periodosCerrados'] as const) this.storage.remove(key);
+    // Deudas, deudores y movimientos quedan fuera: se vacian solo si el usuario lo pidio.
+    for (const key of ['gastos', 'imprevistos', 'periodosCerrados'] as const) this.storage.remove(key);
     const defaults = () => this.gastosDefaultPara(limpio);
     const gastos = modoEfectivo === 'default' ? defaults()
       : modoEfectivo === 'seleccion' ? defaults().filter(g => seleccion.includes(g.categoriaId))
@@ -931,12 +918,18 @@ export class BudgetService {
         }));
     this._gastos$.next(gastos); this.persistGastos(gastos);
     this._imprevistos$.next([]); this.persistImprevistos([]);
-    this._pagosTC$.next(DEFAULT_PAGOS_TC.map(p => ({ ...p }))); this.storage.set('pagosTC', this._pagosTC$.value);
-    this._deudas$.next([]); this.storage.set('deudas', []);
-    this._deudores$.next([{ id: '1', nombre: 'Miguel An...', monto: 360, faltaPago: true }]); this.storage.set('deudores', this._deudores$.value);
-    this._deudoresLista$.next([]); this.storage.set('deudoresLista', []);
-    this._movimientos$.next(DEFAULT_MOVIMIENTOS.map(m => ({ ...m }))); this.storage.set('movimientos', this._movimientos$.value);
-    this._movConfig$.next({ fechaCorte: 13, fechaPago: 6, ppngi: 1280, numeroTarjeta: '' }); this.storage.set('movConfig', this._movConfig$.value);
+    if (borrar.deudas) {
+      this._pagosTC$.next([]); this.storage.set('pagosTC', []);
+      this._deudas$.next([]); this.storage.set('deudas', []);
+    }
+    if (borrar.deudores) {
+      this._deudores$.next([]); this.storage.set('deudores', []);
+      this._deudoresLista$.next([]); this.storage.set('deudoresLista', []);
+    }
+    if (borrar.movimientos) {
+      this._movimientos$.next([]); this.storage.set('movimientos', []);
+      this._movConfig$.next({ fechaCorte: 13, fechaPago: 6, ppngi: 1280, numeroTarjeta: '' }); this.storage.set('movConfig', this._movConfig$.value);
+    }
     this.persistPresupuesto(seedPresupuesto(limpio));
     // El periodo activo vuelve al general: si queda en Q2 y ahora es mensual,
     // el dashboard no tendria con que comparar.
